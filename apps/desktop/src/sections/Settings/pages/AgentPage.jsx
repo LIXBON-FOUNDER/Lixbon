@@ -1,20 +1,21 @@
 // AgentPage.jsx — Ajustes → Agente y permisos: modo con el que empieza cada
 // conversación, un preajuste de autonomía, el permiso por tipo de herramienta
 // y los comandos que se ejecutan sin preguntar.
-import { useChatStore, CHAT_MODES } from '../../../store/chatStore';
+import { useChatStore } from '../../../store/chatStore';
+import { LIXBON_MODES, applyLixbonMode, lixbonModeOf } from '../../../chat/composerModes';
 import { useMcpStore } from '../../../store/mcpStore';
 import { Segmented } from '../../../components/Segmented';
-import { IconShield } from '../../../components/Icons';
+
 import { PageHead, SectionHead } from '../SettingsParts';
 import { CommandAllowlist } from '../CommandAllowlist';
 
 const CATEGORIES = [
-  { id: 'read', label: 'Leer y buscar', hint: 'Leer archivos, listar, buscar texto y ver la estructura del código.', tools: 'read_file · list_files · find_files · search · outline' },
-  { id: 'edit', label: 'Editar archivos', hint: 'Crear y modificar archivos. Todo queda revisable y reversible.', tools: 'edit_file · write_file · multi_edit · rename_file' },
-  { id: 'delete', label: 'Borrar archivos', hint: 'Se puede revertir desde el chat, pero conviene verlo antes.', tools: 'delete_file' },
-  { id: 'command', label: 'Ejecutar comandos', hint: 'En Preguntar, los de la lista de abajo se ejecutan sin preguntar.', tools: 'run_command' },
+  { id: 'read', label: 'Leer y buscar', hint: 'Archivos, búsquedas y estructura del código.', tools: 'read_file · list_files · find_files · search · outline' },
+  { id: 'edit', label: 'Editar archivos', hint: 'Crear y modificar. Todo se puede deshacer.', tools: 'edit_file · write_file · multi_edit · rename_file' },
+  { id: 'delete', label: 'Borrar archivos', hint: 'Se puede deshacer desde el chat, pero conviene verlo.', tools: 'delete_file' },
+  { id: 'command', label: 'Ejecutar comandos', hint: 'En Preguntar, los de la lista de abajo no preguntan.', tools: 'run_command' },
   { id: 'web', label: 'Web', hint: 'Descargar páginas y buscar en internet.', tools: 'fetch_url · web_search' },
-  { id: 'mcp', label: 'Servidores MCP', hint: 'Herramientas de tus extensiones.', tools: null },
+  { id: 'mcp', label: 'Servidores MCP', hint: 'Herramientas de tus servidores MCP.', tools: null },
 ];
 
 const PRESETS = {
@@ -24,11 +25,14 @@ const PRESETS = {
 };
 
 const PRESET_HINT = {
-  careful: 'Solo lee sin preguntar; todo lo demás te lo consulta.',
-  balanced: 'Lee, edita y busca en la web solo; pregunta antes de borrar, ejecutar o usar MCP.',
-  auto: 'Hace todo sin preguntar. Los comandos peligrosos siguen pidiendo permiso.',
-  custom: 'Personalizada: ajustada herramienta a herramienta.',
+  careful: 'Solo lee sin preguntar.',
+  balanced: 'Pregunta antes de borrar, ejecutar o usar MCP.',
+  auto: 'No pregunta, salvo los comandos peligrosos.',
+  custom: 'Personalizado herramienta a herramienta.',
 };
+
+// Lo que pide permiso siempre, en cualquier modo (CMD_NEVER_AUTO_RE en lib/agentProtocol.js).
+const ALWAYS_ASK = ['rm', 'curl', 'npx', 'instalar paquetes'];
 
 const POLICY_OPTIONS = [
   { value: 'allow', label: 'Permitir' },
@@ -38,16 +42,18 @@ const POLICY_OPTIONS = [
 
 export function AgentPage() {
   const {
-    chatMode, setChatMode,
+    chatMode, autoApprove, autoRunCommands,
     toolPolicy, setToolPolicy, commandAllowlist, setCommandAllowlist,
   } = useChatStore();
+  const mode = lixbonModeOf({ chatMode, autoApprove, autoRunCommands });
+  const mainModes = LIXBON_MODES.filter((m) => ['preguntar', 'editar', 'autonomo'].includes(m.id));
   const mcpTools = useMcpStore((s) => s.agentTools().length);
   const preset = Object.entries(PRESETS).find(([, p]) => Object.keys(p).every((k) => p[k] === toolPolicy[k]))?.[0] || 'custom';
   const applyPreset = (id) => Object.entries(PRESETS[id]).forEach(([k, v]) => setToolPolicy(k, v));
 
   return (
     <div className="spage">
-      <PageHead icon={IconShield} title="Agente y permisos" sub="Decide qué puede hacer el agente de Lixbon sin preguntarte." />
+      <PageHead title="Permisos" sub="Qué puede hacer el agente sin preguntarte. Vale para el modo Agente, el editor y el ADE." />
 
       <section className="ssec rise rise--1">
         <SectionHead label="Comportamiento" />
@@ -55,9 +61,16 @@ export function AgentPage() {
           <div className="srow">
             <div className="srow__text">
               <span className="srow__label">Modo por defecto</span>
-              <span className="srow__hint">Con el que empieza cada conversación. En el chat se alterna con Shift+Tab o Ctrl+.</span>
+              <span className="srow__hint">{mainModes.find((m) => m.id === mode)?.desc ?? 'Con qué empieza cada conversación'}</span>
             </div>
-            <Segmented width={96} value={chatMode} onChange={setChatMode} options={CHAT_MODES.map((m) => ({ value: m.id, label: m.label }))} />
+            <Segmented width={96} value={mode} onChange={applyLixbonMode} options={mainModes.map((m) => ({ value: m.id, label: m.label }))} />
+          </div>
+          <div className="srow">
+            <div className="srow__text">
+              <span className="srow__label">Siempre con permiso</span>
+              <span className="srow__hint">En cualquier modo</span>
+            </div>
+            <div className="srow__chips">{ALWAYS_ASK.map((c) => <span key={c} className="c-chipf mono">{c}</span>)}</div>
           </div>
           <div className="srow">
             <div className="srow__text">
@@ -75,7 +88,7 @@ export function AgentPage() {
       </section>
 
       <section className="ssec rise rise--2">
-        <SectionHead label="Permisos por herramienta" hint="Afinan el preajuste de autonomía. Cambiar uno lo convierte en personalizado." />
+        <SectionHead label="Permisos por herramienta" hint="Cambiar uno vuelve personalizado el preajuste." />
         <div className="ssec ssec--card ssec--rows">
           {CATEGORIES.map((c) => (
             <div key={c.id} className="srow">

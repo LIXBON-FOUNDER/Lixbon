@@ -106,9 +106,11 @@ export function listFiles() {
 
 // ── Terminales PTY ────────────────────────────────────────────────────
 
-/** Abre una sesión de terminal (shell: 'powershell' | 'cmd' | 'bash'). Devuelve el id. */
-export function termOpen(shell, cwd) {
-  return invoke('term_open', { shell, cwd: cwd ?? null });
+/** Abre una sesión de terminal (shell: 'powershell' | 'cmd' | 'bash'). Devuelve el id.
+    Con `id` (elegido por el cliente) se puede escuchar su salida antes de abrirla; con
+    `cols`/`rows` el PTY nace ya con el tamaño del panel. */
+export function termOpen(shell, cwd, { id = null, cols = null, rows = null } = {}) {
+  return invoke('term_open', { shell, cwd: cwd ?? null, id, cols, rows });
 }
 
 export function termWrite(id, data) {

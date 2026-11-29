@@ -7,6 +7,7 @@ import { WorktreeEnv } from './WorktreeEnv';
 import { AGENT_LABELS, ROLE_LABELS } from '../../store/orchStore';
 import { defaultSpawnApi, integrateIntoLabel, pendingPolicy, resolvedReason, spawnField, SPAWN_OUTCOMES, toMs } from './spawnContract';
 import './spawn.css';
+import { ActionButton } from '../../components/ActionButton';
 
 const NOTICES = {
   [SPAWN_OUTCOMES.approved]: 'Lanzamiento aprobado.',
@@ -160,13 +161,13 @@ export function PendingSpawnDetail({ item, busy, error, onApprove, onReject }) {
           <b>El host no lanzó nada y el lanzamiento sigue pendiente.</b> <span>{error}</span>
         </div>
       )}
-      <EffectivePolicyView policy={policy} launchLabel={busy ? 'Enviando…' : 'Aprobar lanzamiento'} busy={busy} onLaunch={(l) => onApprove(item, l)} />
+      <EffectivePolicyView policy={policy} launchLabel="Aprobar lanzamiento" busy={busy} onLaunch={(l) => onApprove(item, l)} />
       <div className="spawns__reject">
         <label className="spawns__reason">
           Motivo del rechazo (opcional)
           <input type="text" value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} />
         </label>
-        <button type="button" className="lk is-danger" disabled={busy} onClick={() => onReject(item, reason)}>Rechazar</button>
+        <ActionButton className="lk is-danger" disabled={busy} onClick={() => onReject(item, reason)}>Rechazar</ActionButton>
       </div>
     </div>
   );

@@ -105,19 +105,20 @@ export function chordFromEvent(e) {
   return parts.join('+');
 }
 
-/** Formatea un chord para mostrarlo (Ctrl+Shift+P). */
+/** Formatea un chord para mostrarlo como en los tableros: «Ctrl Mayús P», «Ctrl Alt B». */
 export function prettyChord(chord) {
   if (!chord) return '';
   return chord
     .split('+')
     .map((p) => {
       if (p === 'ctrl') return 'Ctrl';
-      if (p === 'shift') return 'Shift';
+      if (p === 'shift') return 'Mayús';
       if (p === 'alt') return 'Alt';
       if (p === 'tab') return 'Tab';
+      if (p === 'enter') return 'Enter';
       return p.length === 1 ? p.toUpperCase() : p.charAt(0).toUpperCase() + p.slice(1);
     })
-    .join('+');
+    .join(' ');
 }
 
 /** Despacha un keydown global a través del keymap. Solo interviene en chords con

@@ -3,8 +3,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Flotante } from './Flotante';
-import '@fontsource-variable/hanken-grotesk';
-import '@fontsource-variable/jetbrains-mono';
+import '@lixbon/fonts';
 import '../styles/base.css';
 import '../styles/mascota.css';
 import './flotante.css';

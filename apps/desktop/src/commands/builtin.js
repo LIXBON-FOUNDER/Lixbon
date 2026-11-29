@@ -23,6 +23,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { detectRunConfig } from '../lib/runConfigs';
 import { undo, redo, selectAll } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
+import { useChatHeads } from '../team/dock/chatHeadsStore';
 
 const TOOL_VERB = { read_file: 'Leyó', write_file: 'Creó', edit_file: 'Editó', multi_edit: 'Editó', delete_file: 'Eliminó', rename_file: 'Renombró', run_command: 'Ejecutó', ask_user: 'Preguntó' };
 
@@ -119,8 +120,8 @@ export function registerBuiltinCommands() {
     const team = useTeamStore.getState();
     if (!view || !path) { toast('Abre un archivo y selecciona el código que quieres compartir.'); return; }
     if (team.sesion !== 'ok' || !team.canalId) {
-      wb().setRightView('team');
-      toast('Elige una conversación en el panel de Team y vuelve a intentarlo.');
+      useChatHeads.getState().elegir(true);
+      toast('Elige un chat de Team en la barra inferior y vuelve a intentarlo.');
       return;
     }
     const { from, to } = view.state.selection.main;
@@ -134,7 +135,7 @@ export function registerBuiltinCommands() {
     const lineas = desde === hasta ? `${desde}` : `${desde}-${hasta}`;
     const fence = '```';
     useMensajesStore.getState().enviar(team.canalId, `\`${rel}:${lineas}\`\n${fence}${ext}\n${code}\n${fence}`, team.usuario?.id);
-    wb().setRightView('team');
+    useChatHeads.getState().abrir(team.canalId);
     toast(`Enviado a ${team.canalActivo()?.nombre ? `#${team.canalActivo().nombre}` : 'la conversación'}.`);
   };
   const openDock = (tab) => () => { inEditor(); wb().setDockTab(tab); app().showTerminal(); };
@@ -153,7 +154,7 @@ export function registerBuiltinCommands() {
     { id: 'view.problems', title: 'Problemas', category: 'Ver', keywords: 'problemas errores warnings', run: openDock('problems') },
     { id: 'view.output', title: 'Salida', category: 'Ver', keywords: 'salida output log', run: openDock('output') },
     { id: 'team.open', title: 'Abrir Lixbon Team', category: 'Team', keywords: 'team equipo chat canales', run: () => invoke('team_abrir').catch(() => {}) },
-    { id: 'team.dock', title: 'Lixbon Team en el panel derecho', category: 'Team', keywords: 'team equipo chat acoplar panel', run: () => { inEditor(); wb().setRightView('team'); } },
+    { id: 'team.dock', title: 'Chats de Team en la barra inferior', category: 'Team', keywords: 'team equipo chat acoplar barra fijar', run: () => useChatHeads.getState().elegir(true) },
     { id: 'team.shareSelection', title: 'Enviar la selección a Team', category: 'Team', keywords: 'team compartir codigo seleccion enviar chat', run: shareSelection },
     { id: 'editor.togglePreview', title: 'Alternar vista previa', category: 'Ver', keywords: 'markdown md html svg vista previa preview visual', run: setPreview('toggle') },
     { id: 'editor.splitPreview', title: 'Vista previa al lado', category: 'Ver', keywords: 'markdown md html vista previa dividido split', run: setPreview('split') },
@@ -220,14 +221,15 @@ export function registerBuiltinCommands() {
       run: () => { inEditor(); wb().showSide('search'); },
     },
     {
-      id: 'workbench.focusSearch', title: 'Buscar archivos, código o comandos',
-      category: 'Ver', keywords: 'buscador barra superior',
+      id: 'workbench.focusSearch', title: 'Buscar archivos, comandos o agentes',
+      category: 'Ver', keywords: 'paleta buscar ctrl k',
       run: () => wb().setSearchOpen(true),
     },
     {
-      id: 'workbench.toggleAgent', title: 'Mostrar u ocultar el panel del agente',
-      category: 'Ver', keywords: 'agente panel derecho chat',
-      run: () => { if (wb().mode !== 'orch') inEditor(); wb().toggleAgent(); },
+      // Ctrl+Alt+B: el panel derecho de la vista en la que estás, sin cambiar de modo.
+      id: 'workbench.toggleAgent', title: 'Mostrar u ocultar el panel derecho',
+      category: 'Ver', keywords: 'agente panel derecho chat inspector',
+      run: () => wb().toggleAgent(),
     },
     {
       id: 'workbench.toggleTerminal', title: 'Alternar terminal',

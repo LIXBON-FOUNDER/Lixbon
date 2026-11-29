@@ -1,9 +1,9 @@
 // AppShell.jsx — cuerpo del IDE: el modo activo (Agente, Editor, Diseño, Git),
 // la barra de estado y las capas flotantes (paleta, Quick Open, ajustes…).
 // El modo Editor se queda montado siempre: ahí viven los PTY del terminal y el
-// estado de CodeMirror, que se perderían al desmontarlo. El Orquestador (ADE)
-// se queda montado tras su primera visita, oculto e inerte, para conservar su
-// vista, filtros, scroll y foco; mientras está oculto no consulta ni sondea.
+// estado de CodeMirror, que se perderían al desmontarlo. Agente, Diseño, Git y el
+// Orquestador (ADE) se quedan montados tras su primera visita, ocultos e inertes, para
+// conservar su vista, filtros, scroll y foco; mientras están ocultos no consultan ni sondean.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
 import { useGitStore } from '../store/gitStore';
@@ -14,8 +14,11 @@ import { useMcpStore } from '../store/mcpStore';
 import { useProblemsStore } from '../store/problemsStore';
 
 import { DeepLinkGate } from '../ade/DeepLinkGate';
-import { restoreIdeAttempt, useIdeAttempt } from '../ade/f6Navigation';
+import { restoreIdeAttempt } from '../ade/f6Navigation';
+import { ViewActiveContext } from './ViewActive';
 import { StatusBar } from './StatusBar';
+import { ActivityBar } from './ActivityBar';
+import { AdeRail } from '../ade/AdeRail';
 import { useAvisoFlotante } from '../chat/avisoFlotante';
 import { UpdateModal } from '../components/UpdateModal';
 import { EditorMode } from '../modes/EditorMode';
@@ -26,8 +29,7 @@ import { OrchestratorMode } from '../orch/OrchestratorMode';
 import { Welcome } from '../modes/Welcome';
 import { DiffView } from '../sections/SourceControl/DiffView';
 import { SettingsPage } from '../modes/SettingsPage';
-import { QuickOpen } from '../components/QuickOpen';
-import { CommandPalette } from '../components/CommandPalette';
+import { Palette } from '../components/Palette';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { RemoteModal } from '../components/RemoteModal';
@@ -119,21 +121,23 @@ function RetainedMode({ active, name, children }) {
     return finish;
   }, [active]);
 
+  // La caja nunca cambia de tipo (todas apiladas en `.x-stage`), así que cambiar de modo no reconstruye
+  // el árbol de cajas. El fundido cruzado y `content-visibility` (los ocultos no se maquetan) van en CSS.
   return (
     <div
       ref={hostRef}
+      className="x-mode"
       data-retained-mode={name}
       data-retained-state={active ? 'active' : 'hidden'}
       aria-hidden={!active}
       inert={!active}
-      style={active ? { display: 'contents' } : { position: 'absolute', inset: 0, display: 'flex', visibility: 'hidden', pointerEvents: 'none' }}
       onScrollCapture={(e) => {
         // Solo con el modo visible y asentado: vaciar una lista oculta o rellenarla recorta el scroll y eso no es de la persona.
         if (activeRef.current && !settling.current && e.target instanceof Element) scrolls.current.set(e.target, e.target.scrollTop);
       }}
       onFocus={(e) => { if (activeRef.current) lastFocus.current = focusSignature(e.target); }}
     >
-      {children}
+      <ViewActiveContext.Provider value={active}>{children}</ViewActiveContext.Provider>
     </div>
   );
 }
@@ -144,13 +148,19 @@ export function AppShell() {
     modalView, closeModal,
   } = useAppStore();
   const mode = useWorkbenchStore((s) => s.mode);
-  const ideScope = useIdeAttempt((s) => s.scope);
   const page = useWorkbenchStore((s) => s.page);
+  const searchOpen = useWorkbenchStore((s) => s.searchOpen);
+  const closePalette = () => {
+    useWorkbenchStore.getState().setSearchOpen(false);
+    useAppStore.getState().setQuickOpen(false);
+    useAppStore.getState().setCommandPalette(false);
+  };
   const { updateInfo, installUpdate, isDownloading, downloadProgress, dismissed, dismissUpdate, error: updateError } = useVersion();
   const [skipWelcome, setSkipWelcome] = useState(false);
-  // El Orquestador se monta en la primera visita y ya no se desmonta al cambiar de modo.
-  const [orchRetained, setOrchRetained] = useState(mode === 'orch');
-  if (mode === 'orch' && !orchRetained) setOrchRetained(true);
+  // Agente, Diseño, Git y el Orquestador se montan en la primera visita y ya no se desmontan al
+  // cambiar de modo (el Editor está siempre montado).
+  const [visited, setVisited] = useState(() => new Set([mode]));
+  if (!visited.has(mode)) setVisited(new Set(visited).add(mode));
   useAvisoFlotante(); // la mascota sobre otras apps cuando el agente termina
 
   useEffect(() => {
@@ -205,25 +215,37 @@ export function AppShell() {
 
   return (
     <div className="shell">
-      {!showWelcome && ideScope?.root === workspaceRoot && mode !== 'orch' && <div className="f6-ide" role="region" aria-label="Workspace del Attempt">
-        {ideScope.task_id} / {ideScope.attempt_id} · {ideScope.branch ?? 'sin rama'} · {ideScope.host ?? 'host no informado'}
-        {' '}<button className="lk" onClick={() => useWorkbenchStore.getState().setMode('editor')}>Editor y terminal</button>
-        {' '}<button className="lk" onClick={() => useWorkbenchStore.getState().setMode('design')}>Navegador del workspace</button>
-      </div>}
-      <div className="shell__body">
+      <div className="x-body">
         {showWelcome ? (
           <Welcome onSkip={() => setSkipWelcome(true)} />
         ) : (
           <>
-            <EditorMode active={mode === 'editor'} />
-            {mode === 'agent' && <AgentMode />}
-            {mode === 'design' && <DesignMode />}
-            {mode === 'git' && <GitMode />}
-            {orchRetained && (
+            {mode === 'orch' ? <AdeRail /> : <ActivityBar />}
+            <div className="x-stage">
+            <RetainedMode active={mode === 'editor'} name="editor">
+              <EditorMode active={mode === 'editor'} />
+            </RetainedMode>
+            {visited.has('agent') && (
+              <RetainedMode active={mode === 'agent'} name="agent">
+                <AgentMode modeActive={mode === 'agent'} />
+              </RetainedMode>
+            )}
+            {visited.has('design') && (
+              <RetainedMode active={mode === 'design'} name="design">
+                <DesignMode modeActive={mode === 'design'} />
+              </RetainedMode>
+            )}
+            {visited.has('git') && (
+              <RetainedMode active={mode === 'git'} name="git">
+                <GitMode modeActive={mode === 'git'} />
+              </RetainedMode>
+            )}
+            {visited.has('orch') && (
               <RetainedMode active={mode === 'orch'} name="orch">
                 <OrchestratorMode modeActive={mode === 'orch'} />
               </RetainedMode>
             )}
+            </div>
           </>
         )}
       </div>
@@ -232,8 +254,9 @@ export function AppShell() {
       {!showWelcome && <StatusBar />}
 
       {page === 'settings' && <SettingsPage />}
-      {quickOpen && <QuickOpen />}
-      {commandPalette && <CommandPalette />}
+      {(searchOpen || quickOpen || commandPalette) && (
+        <Palette scope={commandPalette ? 'commands' : quickOpen ? 'files' : 'all'} onClose={closePalette} />
+      )}
       <ConfirmDialog />
       <Toasts>
         {updateInfo && !dismissed && (

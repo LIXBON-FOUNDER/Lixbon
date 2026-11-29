@@ -1,10 +1,22 @@
 import { useAppStore } from '../store/appStore';
 
+const OFFLINE = 'No pudimos conectar con Lixbon. Revisa tu conexión y prueba otra vez.';
+const SLOW = 'Lixbon está tardando en responder. Prueba otra vez en unos segundos.';
+
+/** Texto para la persona de un fallo de red (fetch lanza mensajes en inglés y sin pista de qué hacer). */
+export function networkText(error) {
+  const text = String(error?.message || error || '');
+  if (error?.name === 'TimeoutError' || /timed? ?out/i.test(text)) return SLOW;
+  if (error?.name === 'AbortError') return 'Se canceló la petición.';
+  if (/failed to fetch|networkerror|load failed|network request failed|ECONNREFUSED/i.test(text)) return OFFLINE;
+  return text || 'Algo salió mal. Prueba otra vez.';
+}
+
 async function request(endpoint, options = {}, reintentar = true) {
   const { serverUrl, apiKey } = useAppStore.getState();
   
   if (!serverUrl) {
-    throw new Error('Server URL is not configured. Please check settings.');
+    throw new Error('Falta la dirección del servidor. Revísala en Ajustes → Conexión y versión.');
   }
 
   const url = `${serverUrl}${endpoint}`;
@@ -38,7 +50,7 @@ async function request(endpoint, options = {}, reintentar = true) {
 
     // Si la respuesta no es exitosa, arrojar error con el detalle del backend
     if (!response.ok) {
-      let errorDetail = 'API Request Failed';
+      let errorDetail = `El servidor respondió con un error (${response.status}). Prueba otra vez.`;
       try {
         const errorJson = await response.json();
         const d = errorJson.detail;
@@ -57,6 +69,8 @@ async function request(endpoint, options = {}, reintentar = true) {
     return await response.json();
   } catch (error) {
     console.error(`API Error on ${endpoint}:`, error);
+    // Los fallos de red llegan como TypeError/DOMException en inglés: se traducen aquí, una vez.
+    if (error instanceof TypeError || error?.name === 'TimeoutError' || error?.name === 'AbortError') throw new Error(networkText(error), { cause: error });
     throw error;
   }
 }

@@ -2,17 +2,19 @@
 // está en curso arriba: buscar, abrir, renombrar, archivar y borrar.
 // Lo no archivado se borra solo tras 14 días sin actividad: Claude Code en cc_sessions,
 // Lixbon en el gateway al listar source=ide.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Popover } from '../components/Popover';
 import { api } from '../lib/api';
 import { showConfirm } from '../lib/confirm';
 import { useChatStore, useOpenSessions, useSessionsStore, spawnSessionOf } from '../store/chatStore';
 import { useAppStore } from '../store/appStore';
 import { claudeSessions, claudeDeleteSession, claudeArchiveSession } from '../lib/claudeCode';
-import { ClaudeMark, LogoMark } from '../components/Logo';
+import { StatusIcon } from '../components/StatusIcon';
 import { codexTerm } from '../orch/codexterm/codexTermContract';
 import { useCodexTermStore } from '../orch/codexterm/codexTermStore';
 import { engineOf, ENGINE_IDS } from '../lib/engines';
-import { IconPencil, IconTrash, IconSearch, IconArchive, IconChevronRight, IconChevronDown } from '../components/Icons';
+import { IconPencil, IconTrash, IconSearch, IconArchive, IconChevronRight, IconChevronDown, IconDots } from '../components/Icons';
+import { RunMark } from '../components/RunMark';
 
 const FILTER_KEY = 'lixbon_hist_filter';
 const FILTERS = [{ id: 'all', label: 'Todos' }, ...ENGINE_IDS.map((id) => ({ id, label: engineOf(id).short }))];
@@ -45,6 +47,27 @@ function groupOf(iso) {
   return 'Anteriores';
 }
 
+/** «…» de cada fila: renombrar (si se puede), archivar y eliminar. */
+function RowMenu({ canRename, archived, onOpenChange, onRename, onArchive, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const set = useCallback((v) => { setOpen(v); onOpenChange(v); }, [onOpenChange]);
+  const close = useCallback(() => set(false), [set]);
+  const pick = (fn) => () => { close(); fn(); };
+  return (
+    <span className="hist__acts">
+      <button ref={ref} type="button" className={`x-ib ${open ? 'on' : ''}`} title="Más opciones" aria-label="Más opciones" aria-haspopup="menu" aria-expanded={open} onClick={() => set(!open)}>
+        <IconDots size={15} />
+      </button>
+      <Popover anchorRef={ref} open={open} onClose={close} align="right" className="menu">
+        {canRename && <button type="button" className="menu__item" onClick={pick(onRename)}><IconPencil size={16} /><span className="menu__main">Renombrar</span></button>}
+        <button type="button" className="menu__item" onClick={pick(onArchive)}><IconArchive size={16} /><span className="menu__main">{archived ? 'Desarchivar' : 'Archivar'}</span></button>
+        <button type="button" className="menu__item menu__item--danger" onClick={pick(onDelete)}><IconTrash size={16} /><span className="menu__main">Eliminar</span></button>
+      </Popover>
+    </span>
+  );
+}
+
 export function HistoryList() {
   const { loadConversation, conversationId, conversationTitle, streaming } = useChatStore();
   const [items, setItems] = useState(null);
@@ -54,7 +77,8 @@ export function HistoryList() {
   const codexTabs = useCodexTermStore((s) => s.tabs.length);
   const workspaceRoot = useAppStore((s) => s.workspaceRoot);
   const [query, setQuery] = useState('');
-    const [renamingId, setRenamingId] = useState(null);
+  const [renamingId, setRenamingId] = useState(null);
+  const [menuId, setMenuId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [error, setError] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -195,47 +219,46 @@ export function HistoryList() {
 
   return (
     <div className="hist">
-      <div className="hist__search">
-        <div className="field">
-          <IconSearch size={15} />
-          <input value={query} placeholder="Buscar conversaciones" aria-label="Buscar conversaciones" spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }} />
-        </div>
-      </div>
-      <div className="hist__filters" role="group" aria-label="Filtrar por agente">
+      <label className="x-search">
+        <IconSearch size={15} />
+        <input value={query} placeholder="Buscar conversaciones" aria-label="Buscar conversaciones" spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }} />
+      </label>
+      <div className="c-tabs x-hist-filters" role="group" aria-label="Filtrar por agente">
         {FILTERS.map((f) => {
           const Mark = f.id === 'all' ? null : engineOf(f.id).Mark;
           return (
             <button
               key={f.id}
               type="button"
-              className={`hist__chip ${filter === f.id ? 'is-active' : ''}`}
+              className={`c-tab ${filter === f.id ? 'on' : ''}`}
               aria-pressed={filter === f.id}
               aria-label={f.id === 'all' ? 'Todos los agentes' : engineOf(f.id).label}
               title={`${f.id === 'all' ? 'Todos' : engineOf(f.id).label}${counts[f.id] > 0 ? ` · ${counts[f.id]}` : ''}`}
               data-testid={`hist-filter-${f.id}`}
               onClick={() => chooseFilter(f.id)}
             >
-              {Mark ? <Mark size={15} /> : f.label}
+              {Mark ? <Mark size={20} /> : f.label}
             </button>
           );
         })}
       </div>
-      {error && <span className="hist__error">{error}</span>}
+      {error && <span className="x-hist-error">{error}</span>}
 
-      <div className="hist__list scroll">
+      <div className="hist__list">
         {items === null && [0, 1, 2].map((i) => <span key={i} className="skeleton hist__skeleton" />)}
-        {items && groups.length === 0 && <span className="hist__empty">{query ? 'Sin resultados.' : 'Aún no tienes conversaciones.'}</span>}
+        {items && groups.length === 0 && <span className="x-hist-empty">{query ? 'Sin resultados.' : 'Aún no tienes conversaciones.'}</span>}
         {groups.map((g) => (
           <section key={g.label} className="hist__group">
             {g.archived ? (
-              <button className="hist__label hist__label--toggle" onClick={() => setShowArchived((v) => !v)}>
-                {showArchived ? <IconChevronDown size={10} /> : <IconChevronRight size={10} />} {g.label} · {g.items.length}
+              <button type="button" className="x-lbl x-lbl--toggle" onClick={() => setShowArchived((v) => !v)} aria-expanded={showArchived}>
+                <span>{g.label} · {g.items.length}</span>
+                {showArchived ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
               </button>
             ) : (
-              <span className="hist__label">{g.label}{!g.label.includes('·') && <span className="hist__labelcount">{g.items.length}</span>}</span>
+              <span className="x-lbl">{g.label}</span>
             )}
-            {(!g.archived || showArchived) && g.items.map((c, i) => (
-              <div key={c.key || c.id} className={`hist__item ${(c.key ? open.find((o) => o.key === c.key)?.active : c.id === conversationId) ? 'is-active' : ''}`} style={{ animationDelay: `${Math.min(i, 10) * 20}ms` }}>
+            {(!g.archived || showArchived) && g.items.map((c) => (
+              <div key={c.key || c.id} className={`x-row2 hist__item ${(c.key ? open.find((o) => o.key === c.key)?.active : c.id === conversationId) ? 'on' : ''} ${menuId === c.id ? 'is-menu' : ''} ${c.live || engineKey(c) === 'codex' ? 'hist__item--static' : ''}`}>
                 {renamingId === c.id ? (
                   <input
                     className="hist__rename"
@@ -246,32 +269,34 @@ export function HistoryList() {
                     onKeyDown={(e) => { if (e.key === 'Enter') rename(c.id); if (e.key === 'Escape') setRenamingId(null); }}
                   />
                 ) : (
-                  <button className="hist__btn" onClick={() => openItem(c)} title={c.title}>
+                  <button type="button" className="x-hist-btn" onClick={() => openItem(c)} title={`${c.title || 'Nueva conversación'}${c.live ? '' : ` · ${engineOf(engineKey(c)).label} · ${relTime(c.updated_at)}`}`}>
                     {(() => {
                       const eng = c.live ? (open.find((o) => o.key === c.key)?.engine || 'lixbon') : engineKey(c);
                       const Mark = engineOf(eng).Mark;
-                      const working = c.streaming && !c.waiting;
+                      // Lo vivo dice qué pasa con el icono de estado; el historial, de qué agente es.
+                      const status = c.waiting ? 'permission' : null;
+                      const run = c.streaming ? 'progress' : c.live ? 'done' : null;
                       return (
                         <>
-                          {working && (eng === 'claude' ? <ClaudeMark size={12} className="claudemark--live" /> : <LogoMark size={12} motion="giro" />)}
-                          {c.waiting && <span className="dot dot--accent dot--pulse" title="Espera tu permiso" />}
-                          {c.live && !c.streaming && !c.waiting && <span className="dot dot--good" title="Terminó" />}
-                          {!working && (eng !== 'lixbon' || filter === 'all') && <span className="hist__mark" title={engineOf(eng).label}><Mark size={11} /></span>}
+                          <span className="x-hist-ic" title={status ? undefined : engineOf(eng).label}>{status ? <StatusIcon status={status} size={18} /> : <Mark size={18} />}</span>
+                          <span className="x-hist-t">
+                            <span className="x-tt">{c.title || 'Nueva conversación'}</span>
+                          </span>
+                          {run && <RunMark state={run} size={18} />}
                         </>
                       );
                     })()}
-                    <span className="hist__title">{c.title || 'Nueva conversación'}</span>
-                    <span className="hist__time">{c.waiting ? 'permiso' : c.streaming ? 'ahora' : c.live ? 'listo' : relTime(c.updated_at)}</span>
                   </button>
                 )}
                 {!c.live && renamingId !== c.id && engineKey(c) !== 'codex' && (
-                  <span className="hist__acts">
-                    {c.engine !== 'claude' && (
-                      <button className="ic" title="Renombrar" onClick={() => { setRenamingId(c.id); setRenameValue(c.title || ''); }}><IconPencil size={12} /></button>
-                    )}
-                    <button className="ic" title={c.archived ? 'Desarchivar' : 'Archivar (no se borrará sola)'} onClick={() => toggleArchive(c)}><IconArchive size={12} /></button>
-                    <button className="ic" title="Eliminar" onClick={() => remove(c)}><IconTrash size={12} /></button>
-                  </span>
+                  <RowMenu
+                    canRename={c.engine !== 'claude'}
+                    archived={!!c.archived}
+                    onOpenChange={(v) => setMenuId(v ? c.id : null)}
+                    onRename={() => { setRenamingId(c.id); setRenameValue(c.title || ''); }}
+                    onArchive={() => toggleArchive(c)}
+                    onDelete={() => remove(c)}
+                  />
                 )}
               </div>
             ))}

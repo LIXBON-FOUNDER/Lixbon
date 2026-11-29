@@ -137,7 +137,7 @@ describe('capabilityModel · resume badge', () => {
 describe('superficies migradas · ninguna rama por nombre de proveedor', () => {
   const FILES = [
     'capabilityModel.js', 'providerCapabilitiesContract.js', 'useProviderCapabilities.js',
-    'CapabilityBadge.jsx', 'AttemptCapabilities.jsx', 'ProviderInspector.jsx',
+    'CapabilityBadge.jsx', 'AttemptCapabilities.jsx',
   ];
   const sinComentarios = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 

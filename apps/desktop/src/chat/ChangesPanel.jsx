@@ -1,6 +1,6 @@
-// ChangesPanel.jsx — lo que hizo el agente en esta conversación: archivos
-// cambiados (diff real contra el contenido previo, aceptar o revertir), el
-// contexto que leyó y los comandos que ejecutó.
+// ChangesPanel.jsx — panel derecho del modo Agente (tablero «IDE · Modo Agente»): los
+// archivos que cambió el agente con su diff real contra el contenido previo (Aceptar,
+// Revisar en el editor o Descartar), el contexto que leyó y los comandos que ejecutó.
 import { useEffect, useMemo, useState } from 'react';
 import { useChatStore } from '../store/chatStore';
 import { useAppStore } from '../store/appStore';
@@ -9,9 +9,12 @@ import { useWorkbenchStore } from '../store/workbenchStore';
 import { useReviewStore, pendingChanges } from '../store/reviewStore';
 import { readFileContent } from '../lib/tauri';
 import { diffHunks, diffStats } from '../lib/lineDiff';
-import { Segmented } from '../components/Segmented';
 import { SpinRing } from '../components/Ring';
+import { StatusIcon } from '../components/StatusIcon';
+import { FileIcon } from '../editor/FileIcon';
 import { IconCheck } from '../components/Icons';
+
+const baseName = (p) => String(p || '').replace(/\\/g, '/').split('/').pop();
 
 const CONTEXT_TOOLS = { read_file: 'leer', outline: 'estructura', list_files: 'listar', find_files: 'buscar archivos', search: 'buscar', search_codebase: 'búsqueda semántica', fetch_url: 'web', web_search: 'web' };
 
@@ -58,17 +61,16 @@ function FileDiff({ root, entry }) {
   const hunks = useMemo(() => (entry.pending && current != null ? diffHunks(baseline ?? '', current) : []), [entry.pending, baseline, current]);
 
   if (!entry.pending) {
-    return <div className="changes__empty">{entry.reverted ? 'Revertido.' : 'Cambios aceptados.'}</div>;
+    return <p className="x-dock-note">{entry.reverted ? 'Descartado.' : 'Cambios aceptados.'}</p>;
   }
-  if (current == null) return <div className="changes__empty"><SpinRing size={12} /></div>;
-  if (!hunks.length) return <div className="changes__empty">Sin diferencias con el archivo original.</div>;
+  if (current == null) return <p className="x-dock-note"><SpinRing size={12} /></p>;
+  if (!hunks.length) return <p className="x-dock-note">Sin diferencias con el archivo original.</p>;
   return (
-    <div className="changes__diff scroll mono">
+    <div className="x-code x-changes-diff">
       {hunks.map((h, i) => (
-        <div key={i} className="hunk">
-          <div className="dl dl--head">@@ −{h.oldStart + 1},{h.oldLines.length} +{h.newStart + 1},{h.newLines.length} @@</div>
-          {h.oldLines.map((l, k) => <div key={`o${k}`} className="dl dl--del">−  {l}</div>)}
-          {h.newLines.map((l, k) => <div key={`n${k}`} className="dl dl--add">+  {l}</div>)}
+        <div key={i} className="x-hunk">
+          {h.oldLines.map((l, k) => <div key={`o${k}`} className="x-ln x-del"><span>{h.oldStart + k + 1}</span><span>{l}</span></div>)}
+          {h.newLines.map((l, k) => <div key={`n${k}`} className="x-ln x-add"><span>{h.newStart + k + 1}</span><span>{l}</span></div>)}
         </div>
       ))}
     </div>
@@ -104,48 +106,45 @@ function ChangesTab() {
     useFileViewStore.getState().open(absOf(root, entry.path));
   };
 
-  if (!files.length) return <div className="changes__empty">Cuando el agente cree o edite archivos, aparecerán aquí con su diff.</div>;
+  if (!files.length) return <p className="x-dock-note">Cuando el agente cree o edite archivos, aparecerán aquí con su diff.</p>;
 
   return (
     <>
-      <div className="changes__summary">
-        <span>{pendingFiles.length ? `${pendingFiles.length} por revisar` : 'Todo revisado'}</span>
-        {pendingFiles.length > 0 && <span className="mono diffstat"><em className="is-add">+{totals.added}</em> <em className="is-del">−{totals.removed}</em></span>}
-      </div>
-      <div className="changes__list">
+      <div className="x-changes-list">
         {files.map((c) => (
           <button
             key={c.path}
-            className={`changes__row ${current?.path === c.path ? 'is-active' : ''} ${c.pending ? '' : 'is-done'}`}
+            type="button"
+            className={`x-row ${current?.path === c.path ? 'on' : ''} ${c.pending ? '' : 'x-row--done'}`}
             onClick={() => setSelected(c.path)}
+            title={c.path}
           >
-            {!c.pending && <IconCheck size={12} />}
-            <span className="mono changes__path">{c.path}</span>
-            {c.kind === 'create' && <span className="tag tag--good">nuevo</span>}
-            {c.kind === 'delete' && <span className="tag tag--danger">borrado</span>}
-            {c.pending && <span className="mono diffstat"><em className="is-add">+{c.added}</em> <em className="is-del">−{c.removed}</em></span>}
+            {c.pending ? <FileIcon name={baseName(c.path)} size={18} /> : <StatusIcon status="done" size={15} />}
+            <span className="x-tx">{baseName(c.path)}</span>
+            <span className="x-r">
+              {c.kind === 'create' && <span className="x-tag x-tag--ok">nuevo</span>}
+              {c.kind === 'delete' && <span className="x-tag x-tag--err">borrado</span>}
+              {c.pending && c.added > 0 && <span className="x-add">+{c.added}</span>}
+              {c.pending && c.removed > 0 && <span className="x-del">−{c.removed}</span>}
+            </span>
           </button>
         ))}
       </div>
 
       {current && <FileDiff key={`${current.path}:${current.pending?.indices.length || 0}`} root={root} entry={current} />}
 
-      <div className="changes__actions">
-        {current?.pending && (
-          <>
-            <button className="btn btn--ghost btn--sm" onClick={() => accept(current)}>Aceptar</button>
-            <button className="lk" onClick={() => revert(current)}>Revertir</button>
-          </>
-        )}
-        <div className="panelhead__fill" />
+      <div className="x-changes-actions">
+        {current?.pending && <button type="button" className="x-btn x-pri" onClick={() => accept(current)}>Aceptar</button>}
         {current && current.kind !== 'delete' && !current.reverted && (
-          <button className="lk" onClick={() => openInEditor(current)}>Abrir en editor</button>
+          <button type="button" className="x-btn" onClick={() => openInEditor(current)}>Revisar</button>
         )}
+        {current?.pending && <button type="button" className="x-btn x-gho" onClick={() => revert(current)}>Descartar</button>}
       </div>
       {pendingFiles.length > 1 && (
-        <div className="changes__actions changes__actions--all">
-          <button className="btn btn--accent" onClick={acceptAll}>Aceptar todo</button>
-          <button className="lk" onClick={revertAll}>Revertir todo</button>
+        <div className="x-changes-actions x-changes-actions--all">
+          <span className="x-changes-sum">{pendingFiles.length} por revisar · <span className="x-add">+{totals.added}</span> <span className="x-del">−{totals.removed}</span></span>
+          <button type="button" className="x-btn x-sm" onClick={acceptAll}><IconCheck size={14} />Aceptar todo</button>
+          <button type="button" className="x-btn x-gho x-sm" onClick={revertAll}>Descartar todo</button>
         </div>
       )}
     </>
@@ -194,18 +193,18 @@ function ContextTab() {
     return (
       <>
         {isClaude && <ClaudeContext />}
-        <div className="changes__empty">Aquí verás los archivos que el agente lee y lo que busca para responder.</div>
+        <p className="x-dock-note">Aquí verás los archivos que el agente lee y lo que busca para responder.</p>
       </>
     );
   }
   return (
-    <div className="ctxlist scroll">
+    <div className="x-changes-list x-changes-scroll">
       {isClaude && <ClaudeContext />}
       {items.map((it) => (
-        <div key={`${it.tool}:${it.label}`} className={`ctxrow ${it.ok ? '' : 'is-failed'}`}>
-          <span className="ctxrow__kind">{CONTEXT_TOOLS[it.tool]}</span>
-          <span className="mono ctxrow__label">{it.label}</span>
-          {it.pending ? <SpinRing size={11} /> : it.count > 1 && <span className="mono ctxrow__count">×{it.count}</span>}
+        <div key={`${it.tool}:${it.label}`} className={`x-row x-ctxrow ${it.ok ? '' : 'is-failed'}`} title={it.label}>
+          {it.tool === 'read_file' ? <FileIcon name={baseName(it.label)} size={18} /> : <StatusIcon status={it.ok ? 'done' : 'failed'} size={15} />}
+          <span className="x-tx">{it.tool === 'read_file' ? baseName(it.label) : it.label}</span>
+          <span className="x-r">{it.pending ? <SpinRing size={11} /> : `${CONTEXT_TOOLS[it.tool]}${it.count > 1 ? ` · ${it.count}` : ''}`}</span>
         </div>
       ))}
     </div>
@@ -216,16 +215,16 @@ function TerminalTab() {
   const messages = useChatStore((s) => s.messages);
   const runs = useMemo(() => messages.filter((m) => m.role === 'tool' && m.tool === 'run_command'), [messages]);
   const [open, setOpen] = useState(null);
-  if (!runs.length) return <div className="changes__empty">Los comandos que ejecute el agente aparecerán aquí con su salida.</div>;
+  if (!runs.length) return <p className="x-dock-note">Los comandos que ejecute el agente aparecerán aquí con su salida.</p>;
   return (
-    <div className="runlist scroll">
+    <div className="x-changes-list x-changes-scroll">
       {runs.map((r, i) => (
-        <div key={i} className={`runrow ${r.ok === false ? 'is-failed' : ''}`}>
-          <button className="runrow__head" onClick={() => setOpen(open === i ? null : i)}>
-            {r.pending ? <SpinRing size={11} /> : <span className={`dot ${r.ok === false ? 'dot--danger' : 'dot--good'}`} />}
-            <span className="mono runrow__cmd">{r.args?.command}</span>
+        <div key={i} className="x-run">
+          <button type="button" className="x-row" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
+            {r.pending ? <StatusIcon status="active" size={15} /> : <StatusIcon status={r.ok === false ? 'failed' : 'done'} size={15} />}
+            <span className="x-tx x-run-cmd">{r.args?.command}</span>
           </button>
-          {open === i && r.full && <pre className="mono runrow__out drop-in">{r.full}</pre>}
+          {open === i && r.full && <pre className="x-cmd x-run-out">{r.full}</pre>}
         </div>
       ))}
     </div>
@@ -234,16 +233,20 @@ function TerminalTab() {
 
 export function ChangesPanel() {
   const [tab, setTab] = useState('changes');
+  const pending = useTouchedFiles().filter((f) => f.pending).length;
+  const TABS = [
+    { id: 'changes', label: 'Cambios', count: pending },
+    { id: 'context', label: 'Contexto' },
+    { id: 'terminal', label: 'Terminal' },
+  ];
   return (
     <div className="changes">
-      <div className="panelhead">
-        <Segmented
-          size="sm"
-          value={tab}
-          onChange={setTab}
-          width={76}
-          options={[{ value: 'changes', label: 'Cambios' }, { value: 'context', label: 'Contexto' }, { value: 'terminal', label: 'Terminal' }]}
-        />
+      <div className="x-tabs" role="tablist" aria-label="Lo que hizo el agente">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`x-tab ${tab === t.id ? 'on' : ''}`} onClick={() => setTab(t.id)}>
+            {t.label}{t.count > 0 && <span className="c-count">{t.count}</span>}
+          </button>
+        ))}
       </div>
       {tab === 'changes' && <ChangesTab />}
       {tab === 'context' && <ContextTab />}

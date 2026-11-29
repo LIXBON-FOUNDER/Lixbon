@@ -159,7 +159,7 @@ export function NewAttemptForm({ projectId, projectName = null, coreModel, activ
             </div>
           )}
           <div className="nat__actions">
-            <button type="submit" className="btn btn--primary btn--sm" disabled={!ready} data-testid="new-attempt-submit">{busy ? 'Creando…' : taskOnly ? 'Crear tarea' : 'Crear intento'}</button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={!ready && !busy} aria-busy={busy || undefined} data-testid="new-attempt-submit">{taskOnly ? 'Crear tarea' : 'Crear intento'}</button>
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setOpen(false); setError(null); requestId.current = null; }} disabled={busy}>Cancelar</button>
           </div>
         </form>

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { AttemptDetail } from './AttemptDetail';
+import { AttemptHost as AttemptDetail } from './testFixtures/AttemptHost';
 import { resetOutstandingQueries } from './coreQueryPolicy';
 import { coreModelFromState } from './useCoreModel';
 import { CANONICAL, attemptDetail, attemptDetailFor } from './testFixtures/coreModelFixtures';
@@ -44,7 +44,11 @@ const mount = () => render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreMode
 const sent = (calls) => calls.filter((c) => c.command === 'orch_call').map((c) => c.payload);
 const queueReads = (calls) => calls.filter((c) => c.payload?.query === 'pending_queue').length;
 const write = (text) => fireEvent.change(screen.getByTestId('aq-text'), { target: { value: text } });
+// Cada forma de enviar es un atajo (y un botón con su combinación) junto a la caja.
+const mode = (id) => screen.getByTestId(id);
 const enter = (shiftKey = false) => fireEvent.keyDown(screen.getByTestId('aq-text'), { key: 'Enter', shiftKey });
+const ctrlEnter = () => fireEvent.keyDown(screen.getByTestId('aq-text'), { key: 'Enter', ctrlKey: true });
+const ctrlShiftEnter = () => fireEvent.keyDown(screen.getByTestId('aq-text'), { key: 'Enter', ctrlKey: true, shiftKey: true });
 
 describe('Compositor de un intento ocupado (LXO-151)', () => {
   it('solo hay compositor con el intento en ejecución; sin cola no aparece nada en otro estado', async () => {
@@ -67,14 +71,13 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     const calls = mountCore();
     mount();
     await flush();
-    expect(screen.getByTestId('aq-mode-queue').checked).toBe(true);
+    expect(mode('aq-mode-queue').className).toContain('is-default');
     for (const id of ['aq-mode-steer', 'aq-mode-stop-send']) {
-      const radio = screen.getByTestId(id);
-      expect(radio.disabled, id).toBe(false);
-      expect(radio.checked, id).toBe(false);
+      expect(mode(id).disabled, id).toBe(false);
+      expect(mode(id).className, id).not.toContain('is-default');
     }
-    expect(screen.getByTestId('aq-enter-hint').textContent).toMatch(/Enter encola.*Shift\+Enter inserta un salto de línea.*nunca en mitad de él/);
-    expect(screen.getByTestId('aq-send').textContent).toBe('Encolar');
+    expect(screen.getByTestId('aq-enter-hint').textContent).toMatch(/Enter: encolar.*Ctrl\+Enter: al turno en curso.*Ctrl\+Mayús\+Enter: detener y enviar.*Mayús\+Enter inserta un salto de línea/);
+    expect(screen.getByTestId('aq-send').getAttribute('aria-label')).toBe('Encolar');
     expect(sent(calls)).toEqual([]);
   });
 
@@ -89,7 +92,7 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     expect(call.cmd).toBe('attempt_queue');
     expect(call.args).toMatchObject({ attempt_id: 't3-a1', body: 'sigue con la parte dos' });
     expect(call.args.request_id).toMatch(/^[A-Za-z0-9_.-]{1,64}$/);
-    expect(screen.getByTestId('aq-sent').textContent).toMatch(/Encolada \(posición 1\).*siguiente turno/);
+    expect(screen.getByTestId('aq-sent').textContent).toMatch(/En cola \(posición 1\).*siguiente turno/);
     expect(screen.getByTestId('aq-text').value).toBe('');
   });
 
@@ -150,7 +153,7 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     mount();
     await flush();
     expect(screen.getByTestId('aq-blocked').textContent).toMatch(/fake-parcial no puede recibir instrucciones con un intento en marcha/);
-    for (const id of ['aq-mode-queue', 'aq-mode-steer', 'aq-mode-stop-send']) expect(screen.getByTestId(id).disabled, id).toBe(true);
+    for (const id of ['aq-mode-queue', 'aq-mode-steer', 'aq-mode-stop-send']) expect(mode(id).disabled, id).toBe(true);
     expect(screen.getByTestId('aq-text').disabled).toBe(true);
     expect(screen.getByTestId('aq-send').disabled).toBe(true);
     expect(sent(calls)).toEqual([]);
@@ -160,12 +163,16 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     const calls = mountCore({ provider: 'sin-steer', caps: liveWith([provider('sin-steer', { steer: 'unsupported' })]) });
     mount();
     await flush();
-    const steer = screen.getByTestId('aq-mode-steer');
+    const steer = mode('aq-mode-steer');
     expect(steer.disabled).toBe(true);
-    expect(screen.getByTestId('attempt-queue').textContent).toMatch(/sin-steer no ofrece «Dirigir en curso»/);
-    expect(screen.getByTestId('aq-mode-queue').checked).toBe(true);
-    expect(screen.getByTestId('aq-mode-stop-send').disabled).toBe(false);
+    // La razón se lee en el atajo desactivado.
+    expect(steer.getAttribute('title')).toMatch(/sin-steer no ofrece «Dirigir en curso»/);
+    expect(mode('aq-mode-queue').className).toContain('is-default');
+    expect(mode('aq-mode-stop-send').disabled).toBe(false);
     write('sigue');
+    ctrlEnter();
+    await flush();
+    expect(sent(calls)).toEqual([]);
     enter();
     await flush();
     expect(sent(calls).map((c) => c.cmd)).toEqual(['attempt_queue']);
@@ -175,10 +182,10 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     mountCore({ provider: 'solo-steer', caps: liveWith([provider('solo-steer', { resume: 'unsupported' })]) });
     mount();
     await flush();
-    expect(screen.getByTestId('aq-mode-queue').disabled).toBe(true);
-    expect(screen.getByTestId('aq-mode-stop-send').disabled).toBe(true);
-    expect(screen.getByTestId('aq-mode-steer').checked).toBe(true);
-    expect(screen.getByTestId('aq-send').textContent).toBe('Steer');
+    expect(mode('aq-mode-queue').disabled).toBe(true);
+    expect(mode('aq-mode-stop-send').disabled).toBe(true);
+    expect(mode('aq-mode-steer').className).toContain('is-default');
+    expect(screen.getByTestId('aq-send').getAttribute('aria-label')).toBe('Enviar al turno en curso');
     expect(screen.queryByTestId('aq-blocked')).toBeNull();
   });
 
@@ -186,10 +193,8 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     const calls = mountCore({ decide: () => ({ status: 'Delivered', mode: 'steer', attempt_id: 't3-a1', request_id: 'x' }) });
     mount();
     await flush();
-    fireEvent.click(screen.getByTestId('aq-mode-steer'));
-    expect(screen.getByTestId('aq-enter-hint').textContent).toMatch(/Enter inyecta la instrucción en el turno en curso.*No pasa por la cola/);
     write('  usa la rama develop  ');
-    enter();
+    ctrlEnter();
     await flush();
     const [call] = sent(calls);
     expect(call.cmd).toBe('attempt_steer');
@@ -204,18 +209,17 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     const calls = mountCore({ decide: () => ({ status: 'Delivered', mode: 'stop_and_send', attempt_id: 't3-a1', request_id: 'x' }) });
     mount();
     await flush();
-    fireEvent.click(screen.getByTestId('aq-mode-stop-send'));
     write('para y rehaz el informe');
-    enter();
+    ctrlShiftEnter();
     await flush();
-    expect(screen.getByTestId('aq-confirm').textContent).toMatch(/interrumpe el turno en curso.*solo enviará la instrucción cuando el proveedor confirme la parada/);
+    expect(screen.getByTestId('aq-confirm').textContent).toMatch(/interrumpe el turno en curso.*Solo se envía cuando el proveedor confirme la parada/);
     expect(sent(calls)).toEqual([]);
     // Cancelar la confirmación no envía nada y conserva el borrador.
     fireEvent.click(screen.getByTestId('aq-confirm-no'));
     expect(screen.queryByTestId('aq-confirm')).toBeNull();
     expect(screen.getByTestId('aq-text').value).toBe('para y rehaz el informe');
     expect(sent(calls)).toEqual([]);
-    enter();
+    ctrlShiftEnter();
     await flush();
     fireEvent.click(screen.getByTestId('aq-confirm-yes'));
     await flush();
@@ -229,9 +233,8 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     mountCore({ decide: () => { throw new Error('failed/stop_timeout: el proveedor no confirmó el stop a tiempo: no se envió nada'); } });
     mount();
     await flush();
-    fireEvent.click(screen.getByTestId('aq-mode-stop-send'));
     write('rehaz');
-    enter();
+    ctrlShiftEnter();
     await flush();
     fireEvent.click(screen.getByTestId('aq-confirm-yes'));
     await flush();
@@ -251,17 +254,16 @@ describe('Compositor de un intento ocupado (LXO-151)', () => {
     });
     mount();
     await flush();
-    fireEvent.click(screen.getByTestId('aq-mode-steer'));
     write('inténtalo');
-    enter();
+    ctrlEnter();
     await flush();
     expect(screen.getByTestId('aq-error').textContent).toContain('no aceptó la instrucción');
-    enter();
+    ctrlEnter();
     await flush();
     const keys = sent(calls).map((c) => c.args.request_id);
     expect(keys[0]).not.toBe(keys[1]);
     write('otra vez');
-    enter();
+    ctrlEnter();
     await flush();
     expect(screen.getByTestId('aq-sent').textContent).toBe('Esta instrucción ya se había enviado.');
   });
@@ -369,7 +371,7 @@ describe('Pending Queue Dock (LXO-152)', () => {
     expect(first.querySelector('img')).toBeNull();
     expect(first.querySelector('b')).toBeNull();
     expect(first.textContent).toContain(hostile);
-    const long = screen.getByTestId('aq-item-t3-a1-q2').querySelector('.aq__body').textContent;
+    const long = screen.getByTestId('aq-item-t3-a1-q2').querySelector('.aq-item-b').textContent;
     expect(long.endsWith('…')).toBe(true);
     expect(long.length).toBe(281);
   });

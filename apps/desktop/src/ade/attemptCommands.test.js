@@ -50,7 +50,7 @@ describe('attemptCommands (LXO-141)', () => {
     expect(off.message).toMatch(/Orquestador está desactivado/);
     expect(off.detail).toMatch(/lifecycle de lanzamiento/);
     expect(describeCommandError(new Error('el Attempt ya fue aprobado')).message).toBe('Este intento ya fue aprobado.');
-    expect(describeCommandError('la aprobación venció, pero no se pudo confirmar su expiración').message).toMatch(/venció/);
+    expect(describeCommandError('la aprobación venció, pero no se pudo confirmar su expiración').message).toMatch(/caducó/);
     expect(describeCommandError('algo inesperado')).toEqual({ message: 'algo inesperado', detail: 'algo inesperado' });
   });
 });

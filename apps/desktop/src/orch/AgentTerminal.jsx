@@ -28,7 +28,7 @@ export function AgentTerminal({ task, live, visible = true }) {
     const term = new Terminal({
       theme: currentXtermTheme(),
       fontFamily: FONT,
-      fontSize: 12.5,
+      fontSize: 13,
       lineHeight: 1.2,
       cursorBlink: true,
       cursorStyle: 'bar',

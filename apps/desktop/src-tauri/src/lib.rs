@@ -25,6 +25,7 @@ mod mcp;
 mod auth_loopback;
 mod auth_session;
 mod preview_proxy;
+mod share;
 mod visual_server;
 mod team;
 mod mascota;
@@ -865,6 +866,12 @@ fn term_open(
     app: AppHandle,
     shell: String,
     cwd: Option<String>,
+    // El cliente puede traer el id y el tamaño: así escucha `term:out:{id}` ANTES de que el
+    // shell escriba (antes el prompt inicial se perdía y la terminal parecía tardar en cargar)
+    // y el PTY nace con su tamaño real, sin redibujar al ajustarse.
+    id: Option<String>,
+    cols: Option<u16>,
+    rows: Option<u16>,
     root: State<WorkspaceRoot>,
     terms: State<Terminals>,
 ) -> Result<String, String> {
@@ -876,7 +883,7 @@ fn term_open(
     });
 
     let pair = native_pty_system()
-        .openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 })
+        .openpty(PtySize { rows: rows.filter(|r| *r > 0).unwrap_or(24), cols: cols.filter(|c| *c > 0).unwrap_or(80), pixel_width: 0, pixel_height: 0 })
         .map_err(|e| e.to_string())?;
 
     let (program, args) = resolve_shell(&shell);
@@ -895,7 +902,10 @@ fn term_open(
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
 
-    let id = format!("t{}", TERM_SEQ.fetch_add(1, Ordering::Relaxed));
+    // Solo ids seguros como nombre de evento; si no, uno propio.
+    let id = id
+        .filter(|s| !s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .unwrap_or_else(|| format!("t{}", TERM_SEQ.fetch_add(1, Ordering::Relaxed)));
 
     // Hilo lector: bombea la salida del PTY hacia el frontend.
     let out_event = format!("term:out:{id}");
@@ -1424,6 +1434,7 @@ pub fn run() {
         .manage(mcp::McpServers::default())
         .manage(claude_code::ClaudeSessions::default())
         .manage(preview_proxy::PreviewProxy::default())
+        .manage(share::Share::default())
         .manage(visual_server::VisualServer::default())
         .manage(orch::Orch::default())
         .manage(orch::CodexTerms::default())
@@ -1464,6 +1475,8 @@ pub fn run() {
                         eprintln!("[codex] terminales que no se pudieron matar al cerrar: {e}");
                     }
                     team::apagar(window.app_handle());
+                    // El enlace público de la app en desarrollo se corta al cerrar el IDE.
+                    share::shutdown(window.app_handle());
                     mascota::apagar(window.app_handle());
                 }
             }
@@ -1509,6 +1522,11 @@ pub fn run() {
             auth_session::auth_logout,
             auth_session::device_name,
             preview_proxy::preview_proxy_start,
+            share::share_probe,
+            share::share_status,
+            share::share_start,
+            share::share_stop,
+            share::share_install_cloudflared,
             mcp::vscode_user_file,
             save_text_as,
             visual_server::visual_base,

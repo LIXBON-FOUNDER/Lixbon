@@ -1,7 +1,7 @@
 // workbenchStore.js — distribución del IDE: modo activo (Agente, Editor,
 // Diseño, Git), qué paneles están abiertos, sus tamaños y cuál tiene el foco.
 import { create } from 'zustand';
-import { isCompact } from '../lib/frameSize';
+import { isCompact, isNarrowerThan, INSPECTOR_MIN_WIDTH } from '../lib/frameSize';
 
 const read = (key, fallback) => {
   try {
@@ -16,17 +16,28 @@ const write = (key, value) => {
 };
 
 export const MODES = ['agent', 'editor', 'design', 'git', 'orch'];
+export const GIT_TABS = ['diff', 'history', 'branches', 'pr', 'actions'];
+const GIT_PR_CLOSED_KEY = 'lx_git_pr_closed';
+/** ¿Cerró la persona a mano el panel del pull request en Git? (el plegado automático no cuenta) */
+export const readGitPrClosedByUser = () => read(GIT_PR_CLOSED_KEY, false) === true;
 
 export const SIZE_LIMITS = {
   side: [180, 480],
+  // Cada modo con su propio ancho: compartirlo hacía que Git o el ADE (con su mínimo propio)
+  // no respondieran al encoger y que mover uno cambiara los otros.
+  gitSide: [280, 560],
+  adeSide: [280, 560],
+  gitRight: [300, 640],
+  designRight: [280, 560],
   agent: [320, 720],
   terminal: [110, 560],
   sessions: [200, 360],
   changes: [280, 560],
-  inspector: [240, 420],
+  // 320: por debajo, las cuatro pestañas del Inspector (Tarea… Autonomía) no caben.
+  inspector: [320, 520],
 };
 
-const DEFAULT_SIZES = { side: 240, agent: 400, terminal: 190, sessions: 248, changes: 360, inspector: 300 };
+const DEFAULT_SIZES = { side: 260, gitSide: 320, adeSide: 300, gitRight: 360, designRight: 340, agent: 360, terminal: 190, sessions: 248, changes: 360, inspector: 340 };
 
 // Paneles laterales de los modos que no son el editor (el editor usa
 // sideOpen/agentOpen). Todos tienen izquierdo y derecho: el derecho es el
@@ -55,6 +66,8 @@ export const selectSidePanels = (s) => {
 };
 
 /** El cajón del botón derecho es independiente entre Ejecuciones y ADE. */
+/** El panel derecho sale como cajón: con la ventana estrecha, y el Inspector del ADE ya por debajo de 1300 px. */
+export const rightIsDrawer = (s) => isCompact() || (s.mode === 'orch' && s.orchView === 'ade' && isNarrowerThan(INSPECTOR_MIN_WIDTH));
 export const selectRightDrawer = (s) => (s.mode === 'orch' && s.orchView === 'ade' ? s.adeDrawer : s.drawer);
 
 /**
@@ -100,14 +113,22 @@ export const useWorkbenchStore = create((set, get) => ({
   // La selección observacional usa IDs Core y sobrevive al desmontaje de Orquestador.
   adeSelection: readPersistedAdeSelection(),
   adeDrawer: false,
+  // Lateral del ADE que elige su barra de actividad: work | files | changes | hosts | integrations.
+  adeSide: 'work',
+  // Lateral de cada modo: su panel propio o uno común (files | search | extensions) sin salir del modo.
+  modeSide: { design: 'layers', git: 'changes', agent: 'sessions' },
   // Jump Palette del ADE (LXO-102): abierta solo mientras AdeShell está montado; no se persiste.
   jumpPaletteOpen: false,
   sideOpen: read('lx_side_open', true),
   sideView: read('lx_side_view', 'files'), // 'files' | 'search' | 'extensions'
   agentOpen: read('lx_agent_open', true),
-  rightView: read('lx_right_view', 'agent'), // 'agent' | 'team'
+  rightView: 'agent', // Team ya no va en el panel derecho: sus chats están en la barra inferior
   modePanels: mergePanels(read('lx_mode_panels', {})),
-  sizes: { ...DEFAULT_SIZES, ...read('lx_sizes', {}) },
+  // Lo guardado se ajusta a los límites de hoy (un mínimo que sube no deja paneles por debajo).
+  sizes: Object.fromEntries(Object.entries({ ...DEFAULT_SIZES, ...read('lx_sizes', {}) }).map(([k, v]) => {
+    const [min, max] = SIZE_LIMITS[k] || [0, 4000];
+    return [k, Math.min(max, Math.max(min, Number(v) || DEFAULT_SIZES[k] || min))];
+  })),
   // Panel con foco: se eleva un peldaño. No se persiste.
   focus: 'agent',
   // Buscador de la barra de título (icono ↔ campo abierto).
@@ -119,23 +140,55 @@ export const useWorkbenchStore = create((set, get) => ({
   // Panel derecho como cajón cuando la ventana es estrecha (no se persiste).
   drawer: false,
   settingsSection: 'profile',
+  // Subpágina abierta dentro de la sección (p. ej. un servidor MCP o su archivo): Ajustes nunca
+  // saca a la interfaz principal; se entra y se vuelve aquí dentro.
+  settingsSub: null,
 
   dockTab: 'terminal', // 'terminal' | 'problems' | 'output'
   setDockTab: (dockTab) => set({ dockTab }),
 
-  editor: { fontSize: 13, tabSize: 2, wordWrap: false, ...read('lx_editor', {}) },
+  // Pestaña del modo Git. No se persiste: Git siempre se abre en «Cambios».
+  gitTab: 'diff',
+  setGitTab: (gitTab) => { if (GIT_TABS.includes(gitTab) && get().gitTab !== gitTab) set({ gitTab }); },
+
+  // 15 px por defecto (2026-11-28: a 13 el código se leía muy pequeño). Quien tenía el 13 de
+  // antes guardado pasa a 15 una vez; quien eligió otro tamaño lo conserva.
+  editor: (() => {
+    const saved = read('lx_editor', {});
+    if (!saved.v2) { if (!saved.fontSize || saved.fontSize === 13) saved.fontSize = 15; saved.v2 = true; write('lx_editor', saved); }
+    return { fontSize: 15, tabSize: 2, wordWrap: false, ...saved };
+  })(),
 
   commitMsg: { engine: 'lixbon', lang: 'es', ...read('lx_commitmsg', {}) },
 
   design: { url: 'http://localhost:3000', device: 'mobile', landscape: false, zoom: 'fit', ...read('lx_design', {}) },
 
-  openSettings: (section) => set({ page: 'settings', settingsSection: section || get().settingsSection }),
-  closePage: () => set({ page: null }),
-  setSettingsSection: (settingsSection) => set({ settingsSection }),
+  openSettings: (section, sub = null) => set({ page: 'settings', settingsSection: section || get().settingsSection, settingsSub: sub }),
+  closePage: () => set({ page: null, settingsSub: null }),
+  setSettingsSection: (settingsSection) => set({ settingsSection, settingsSub: null }),
+  openSettingsSub: (settingsSub) => set({ settingsSub }),
+  settingsBack: () => set({ settingsSub: null }),
 
   closeDrawer: () => set({ drawer: false }),
   toggleDrawer: () => set({ drawer: !get().drawer }),
   closeAdeDrawer: () => set({ adeDrawer: false }),
+  /** Barra de actividad del ADE: pulsar la vista abierta pliega el lateral; otra, lo abre con ella. */
+  showAdeSide: (adeSide) => {
+    const { modePanels } = get();
+    const left = modePanels.orch?.left ?? true;
+    if (get().adeSide === adeSide && left) { get().toggleModePanel('left'); return; }
+    if (!left) get().toggleModePanel('left');
+    set({ adeSide });
+  },
+  /** Barra de actividad en Diseño, Git y Agente: pulsar la vista abierta pliega el lateral; otra, lo abre con ella. */
+  showModeSide: (view) => {
+    const { mode, modeSide, modePanels } = get();
+    if (!modeSide[mode]) return;
+    const left = modePanels[mode]?.left ?? true;
+    if (modeSide[mode] === view && left) { get().toggleModePanel('left'); return; }
+    if (!left) get().toggleModePanel('left');
+    set({ modeSide: { ...modeSide, [mode]: view } });
+  },
   toggleAdeDrawer: () => set({ adeDrawer: !get().adeDrawer }),
 
   setOrchView: (orchView) => {
@@ -162,7 +215,7 @@ export const useWorkbenchStore = create((set, get) => ({
 
   toggleModePanel: (side) => {
     const { mode, modePanels, orchView } = get();
-    if (side === 'right' && isCompact()) {
+    if (side === 'right' && rightIsDrawer(get())) {
       if (mode === 'orch' && orchView === 'ade') get().toggleAdeDrawer();
       else get().toggleDrawer();
       return;
@@ -172,7 +225,16 @@ export const useWorkbenchStore = create((set, get) => ({
     if (!cur || cur[key] === undefined) return;
     const next = { ...modePanels, [mode]: { ...cur, [key]: !cur[key] } };
     write('lx_mode_panels', next);
+    // Cerrar a mano el panel del pull request se recuerda aparte: el plegado automático no cuenta.
+    if (mode === 'git' && key === 'right') write(GIT_PR_CLOSED_KEY, !next.git.right);
     set({ modePanels: next });
+  },
+
+  /** Pliega o despliega un panel por una decisión automática: no se guarda como preferencia. */
+  setModePanelAuto: (mode, side, value) => {
+    const cur = get().modePanels[mode];
+    if (!cur || cur[side] === undefined || cur[side] === !!value) return;
+    set({ modePanels: { ...get().modePanels, [mode]: { ...cur, [side]: !!value } } });
   },
 
   toggleSide: () => {
@@ -195,7 +257,7 @@ export const useWorkbenchStore = create((set, get) => ({
   },
 
   toggleAgent: () => {
-    if (isCompact()) {
+    if (rightIsDrawer(get())) {
       if (get().mode === 'orch' && get().orchView === 'ade') get().toggleAdeDrawer();
       else get().toggleDrawer();
       return;

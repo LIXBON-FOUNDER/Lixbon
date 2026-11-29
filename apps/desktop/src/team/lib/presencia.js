@@ -3,7 +3,7 @@ export const ESTADOS = [
     id: 'en_linea',
     label: 'En línea',
     ayuda: 'Disponible. Es lo normal mientras Team está abierto.',
-    color: 'var(--good)',
+    color: 'var(--ok)',
   },
   {
     id: 'no_molestar',
@@ -15,14 +15,14 @@ export const ESTADOS = [
     id: 'invisible',
     label: 'Invisible',
     ayuda: 'Los demás te ven desconectado. Tú sigues recibiéndolo todo.',
-    color: 'var(--ink-35)',
+    color: 'var(--ink-faint)',
     hueco: true,
   },
   {
     id: 'desconectado',
     label: 'Desconectado',
     ayuda: 'Ni recibes avisos ni apareces disponible.',
-    color: 'var(--ink-35)',
+    color: 'var(--ink-faint)',
   },
 ];
 

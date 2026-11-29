@@ -1,230 +1,65 @@
-.jpal__overlay {
-  position: fixed;
-  z-index: 1200;
-  inset: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: min(12vh, 96px) 16px 24px;
-  background: rgba(0, 0, 0, 0.56);
-}
-
+/* JumpPalette.css — la paleta de saltos del ADE (Ctrl Alt J) con el aspecto de la paleta del
+   tablero «IDE · Paleta»: hoja flotante de 640 px, campo de 46 px y grupos con su rótulo. */
+.jpal__overlay { position: fixed; inset: 0; z-index: 60; background: var(--scrim); }
 .jpal {
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 48px));
+  max-height: calc(100% - 140px);
+  background: var(--pop);
+  border-radius: 14px;
+  box-shadow: var(--sombra-menu), 0 30px 80px rgba(0, 0, 0, .5);
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  width: min(720px, 100%);
-  max-height: min(76vh, 720px);
-  overflow: hidden;
-  border: 1px solid rgba(var(--ink-rgb), 0.14);
-  border-radius: calc(var(--radius, 8px) + 4px);
-  color: var(--ink);
-  background: var(--surface-2);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+  gap: 8px;
 }
-
 .jpal__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 20px 12px;
-}
-
-.jpal__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.jpal__help {
-  margin: 4px 0 0;
-  color: var(--ink-50);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.jpal__close {
-  display: inline-grid;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius, 8px);
-  color: var(--ink-50);
-  background: transparent;
-  font: inherit;
-  font-size: 21px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.jpal__close:hover { color: var(--ink); background: var(--surface-3); }
-
-.jpal__input {
-  width: calc(100% - 40px);
-  min-height: 44px;
-  margin: 0 20px 12px;
-  padding: 9px 12px;
-  border: 1px solid rgba(var(--ink-rgb), 0.16);
-  border-radius: var(--radius, 8px);
-  outline: none;
-  color: var(--ink);
-  background: var(--surface-1, var(--surface-2));
-  font: inherit;
-  font-size: 14px;
-}
-
-.jpal__input:focus-visible,
-.jpal__close:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.72);
-  outline-offset: 2px;
-}
-
-.jpal__input::placeholder { color: var(--ink-50); }
-
-.jpal__results {
-  min-height: 52px;
-  max-height: 52vh;
-  overflow: auto;
-  padding: 0 10px 8px;
-  overscroll-behavior: contain;
-}
-
-.jpal__group + .jpal__group { margin-top: 7px; }
-
-.jpal__group-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  padding: 8px 10px 5px;
-  color: var(--ink-50);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.07em;
-  line-height: 1.3;
-  text-transform: uppercase;
-}
-
-.jpal__count {
-  color: var(--ink-50);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.jpal__option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 38px;
-  padding: 7px 10px;
-  border-radius: var(--radius, 8px);
-  color: var(--ink-70, var(--ink));
-  cursor: pointer;
-}
-
-.jpal__option:hover:not(.is-active) {
-  color: var(--ink);
-  background: var(--surface-3);
-}
-
-.jpal__option.is-active {
-  color: var(--ink);
-  background: var(--surface-4);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.jpal__option-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.jpal__option-facts {
-  overflow: hidden;
-  color: var(--ink-50);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.jpal__option-label {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 550;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.jpal__option-meta {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-50);
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.jpal__notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 10px 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius, 8px);
-  color: var(--warn);
-  background: var(--warn-soft);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.jpal__notice-action {
-  flex: 0 0 auto;
-  padding: 4px 9px;
-  border: 1px solid currentColor;
-  border-radius: var(--radius, 8px);
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-
-.jpal__notice-action:focus-visible {
-  outline: 2px solid rgba(var(--accent-rgb), 0.72);
-  outline-offset: 2px;
-}
-
-.jpal__status {
-  margin: 0;
-  padding: 9px 20px 11px;
-  border-top: 1px solid rgba(var(--ink-rgb), 0.08);
-  color: var(--ink-50);
-  font-size: 10px;
-}
-
-.jpal__sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip: rect(0 0 0 0);
   white-space: nowrap;
-  clip-path: inset(50%);
 }
-
-@media (max-width: 600px) {
-  .jpal__overlay { padding: 24px 10px; }
-  .jpal { max-height: 88vh; }
-  .jpal__results { max-height: 64vh; }
-  .jpal__option { align-items: flex-start; flex-direction: column; gap: 3px; }
-  .jpal__option-meta { max-width: 100%; }
+.jpal__sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.jpal__input {
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: 400 15px var(--font-ui);
 }
+.jpal__input::placeholder { color: var(--ink-faint); }
+.jpal__input::-webkit-search-cancel-button { display: none; }
+.jpal__results { min-height: 0; overflow-y: auto; }
+.jpal__results > [role='listbox'] { display: flex; flex-direction: column; gap: 8px; }
+.jpal__group { background: var(--pop-in); border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.jpal__group-title { margin: 0; display: flex; justify-content: space-between; padding: 6px 12px 4px; font: 600 13px var(--font-ui); color: var(--ink-soft); }
+.jpal__count { font-variant-numeric: tabular-nums; }
+.jpal__option {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 15px;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+.jpal__option:hover:not(.is-active) { background: var(--surface-3); }
+.jpal__option.is-active { background: var(--surface-4); color: var(--ink); }
+.jpal__option-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.jpal__option-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jpal__option-facts { font-size: 13px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jpal__option-meta { margin-left: auto; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
+.jpal__notice { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); font-size: 15px; color: var(--ink-body); }
+.jpal__notice-action { margin-left: auto; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--surface-3); color: var(--ink); font: 400 15px var(--font-ui); }
+.jpal__status { margin: 0; padding: 0 12px 4px; font-size: 13px; color: var(--ink-muted); }
+.jpal__status:empty { display: none; }

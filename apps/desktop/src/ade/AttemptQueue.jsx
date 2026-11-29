@@ -1,10 +1,16 @@
+import { ComposerNotice, UsageNotice } from '../components/ComposerNotice';
 import { useEffect, useRef, useState } from 'react';
+import { Icono } from '@lixbon/icons';
+import { Kbd, kbdText } from '../components/Kbd';
+import { ContextRing } from '../components/ContextRing';
 import { cancelQueued, describeCommandError, newRequestId, queueInstruction, steerAttempt, stopAndSend } from './attemptCommands';
 import { formatUtc } from './attemptFormat';
 import { describeCapability, providerOf } from './capabilityModel';
 import { queryAdeCore } from './coreQueries';
 import { useCoreQuery } from './useCoreQuery';
 import { useProviderCapabilities } from './useProviderCapabilities';
+import { agentName, attemptLetter } from './adeView';
+import { ProviderMark } from '../orch/agent/ProviderMark';
 
 /** El cuerpo de una instrucción admite hasta 20 000 caracteres (el Core lo vuelve a comprobar). */
 export const MAX_QUEUE_CHARS = 20000;
@@ -32,6 +38,7 @@ const MODES = {
     id: 'queue',
     testid: 'aq-mode-queue',
     label: 'Encolar',
+    short: 'Encolar',
     why: 'para el siguiente turno',
     needs: ['resume'],
     action: 'Encolar',
@@ -41,10 +48,11 @@ const MODES = {
   steer: {
     id: 'steer',
     testid: 'aq-mode-steer',
-    label: 'Steer',
+    label: 'Al turno en curso',
+    short: 'Ahora',
     why: 'dentro del turno en curso',
     needs: ['steer'],
-    action: 'Steer',
+    action: 'Enviar al turno en curso',
     working: 'Inyectando…',
     hint: 'Enter inyecta la instrucción en el turno en curso, ya; Shift+Enter inserta un salto de línea. No pasa por la cola.',
   },
@@ -52,6 +60,7 @@ const MODES = {
     id: 'stop_send',
     testid: 'aq-mode-stop-send',
     label: 'Detener y enviar',
+    short: 'Detener y enviar',
     why: 'interrumpe el turno y envía como turno nuevo',
     needs: ['interrupt', 'resume'],
     action: 'Detener y enviar',
@@ -60,6 +69,7 @@ const MODES = {
   },
 };
 const MODE_ORDER = ['queue', 'steer', 'stop_send'];
+const MODE_KEYS = { queue: ['enter'], steer: ['ctrl', 'enter'], stop_send: ['ctrl', 'shift', 'enter'] };
 
 const COMMAND = { queue: queueInstruction, steer: steerAttempt, stop_send: stopAndSend };
 const DONE_TEXT = {
@@ -78,12 +88,22 @@ function When({ ms }) {
 
 function ItemMeta({ item, position }) {
   return (
-    <span className="aq__meta">
-      {position ? <strong>#{position}</strong> : null}
-      <span className="aq__state" data-status={item.status}>{STATUS_TEXT[item.status]}</span>
+    <span className="aq-meta">
+      {position ? <span>#{position}</span> : null}
+      <span className="aq-state" data-status={item.status}>{STATUS_TEXT[item.status]}</span>
       <span>{AUTHOR_TEXT[item.author_kind] ?? item.author_kind}</span>
       <When ms={item.created_at} />
     </span>
+  );
+}
+
+function Notice({ error, testId }) {
+  return (
+    <div className="c-aviso c-aviso--err aq-notice" role="alert" data-testid={testId}>
+      <span className="ic"><Icono nombre="alerta" size={18} /></span>
+      <span>{error.message}</span>
+      {error.detail !== error.message && <details><summary>Detalle técnico</summary><code>{error.detail}</code></details>}
+    </div>
   );
 }
 
@@ -109,7 +129,6 @@ function availability(caps, attempt) {
  */
 export function AttemptQueue({ attempt, active = true, contextSource }) {
   const [draft, setDraft] = useState('');
-  const [chosen, setChosen] = useState('queue');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(null);
@@ -117,6 +136,9 @@ export function AttemptQueue({ attempt, active = true, contextSource }) {
   const [cancelling, setCancelling] = useState(null);
   const [cancelError, setCancelError] = useState(null);
   const pending = useRef(null);
+  const textRef = useRef(null);
+  // La última instrucción encolada, para «Enviar ahora» o «Editar» desde su aviso.
+  const [lastQueued, setLastQueued] = useState(null);
   const running = attempt?.status === 'running';
   const live = Boolean(attempt?.id) && attempt.status !== 'pending_approval';
   // Con el intento en marcha o con algo pendiente la cola se relee deprisa: ver la entrega «en vivo» no puede tardar 15 s.
@@ -132,11 +154,12 @@ export function AttemptQueue({ attempt, active = true, contextSource }) {
   const finished = data?.finished ?? [];
   if (!running && items.length === 0 && finished.length === 0) return null;
 
-  // El modo en uso: el elegido si el proveedor lo ofrece; si no, el primero que sí (nunca uno que no se eligió y se haga en silencio
-  // distinto: el modo activo se ve marcado y el botón lleva su nombre).
+  // Cada forma de enviar tiene su combinación de teclas; Enter es la primera que el proveedor ofrece (Encolar casi siempre). Una
+  // combinación cuyo modo no está disponible no hace nada y su atajo sale desactivado con la razón del Core: nunca cae a otro modo.
   const { reason: unknownReason, modes } = running ? availability(caps, attempt) : { reason: null, modes: {} };
   const firstEnabled = MODE_ORDER.find((id) => modes[id]?.enabled);
-  const mode = modes[chosen]?.enabled ? chosen : firstEnabled ?? chosen;
+  const mode = firstEnabled ?? 'queue';
+  const keysFor = (id) => (id === mode ? ['enter'] : MODE_KEYS[id]);
   const blocked = running && !firstEnabled
     ? unknownReason ?? `${attempt.provider} no puede recibir instrucciones con un intento en marcha: ${modes.queue?.reason ?? ''}`.trim()
     : null;
@@ -144,9 +167,8 @@ export function AttemptQueue({ attempt, active = true, contextSource }) {
 
   const body = draft.trim();
   const reset = () => { setConfirming(false); setSent(null); };
-  const choose = (id) => { setChosen(id); reset(); };
 
-  const doSend = async () => {
+  const doSend = async (mode) => {
     if (!body || busy || blocked || !modes[mode]?.enabled) return;
     // Misma instrucción y mismo modo tras un error: misma clave (el Core devuelve el mismo resultado, no duplica). Otro texto u otro
     // modo: clave nueva.
@@ -157,7 +179,10 @@ export function AttemptQueue({ attempt, active = true, contextSource }) {
     try {
       const result = await COMMAND[mode](attempt.id, pending.current.key, body);
       if (result?.status === 'Replayed') setSent(mode === 'queue' ? 'Esta instrucción ya estaba en la cola.' : 'Esta instrucción ya se había enviado.');
-      else if (mode === 'queue') setSent(`Encolada${Number.isInteger(result?.position) ? ` (posición ${result.position})` : ''}: se entregará en el siguiente turno.`);
+      else if (mode === 'queue') {
+        setSent(`En cola${Number.isInteger(result?.position) ? ` (posición ${result.position})` : ''}: se entregará en el siguiente turno.`);
+        setLastQueued(result?.queue_id ? { queueId: result.queue_id, body } : null);
+      }
       else setSent(DONE_TEXT[mode]);
       setDraft('');
       pending.current = null;
@@ -173,10 +198,10 @@ export function AttemptQueue({ attempt, active = true, contextSource }) {
   };
 
   // Detener y enviar interrumpe el turno en curso: antes de hacerlo se pide confirmación explícita.
-  const send = () => {
-    if (!body || busy || blocked) return;
-    if (mode === 'stop_send' && !confirming) { setConfirming(true); return; }
-    doSend();
+  const send = (id = mode) => {
+    if (!body || busy || blocked || !modes[id]?.enabled) return;
+    if (id === 'stop_send' && !confirming) { setConfirming(true); return; }
+    doSend(id);
   };
 
   const cancel = async (queueId) => {
@@ -192,58 +217,119 @@ export function AttemptQueue({ attempt, active = true, contextSource }) {
     }
   };
 
-  const onKeyDown = (event) => {
-    // Enter envía en el modo activo; Shift+Enter inserta un salto de línea. No se actúa mientras se compone con un IME.
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
-      event.preventDefault();
-      send();
+  // «Enviar ahora»: se saca de la cola y entra en el turno en curso (solo si el proveedor sabe recibirla así).
+  const sendNow = async () => {
+    if (!lastQueued || busy || !modes.steer?.enabled) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await cancelQueued(lastQueued.queueId);
+      await steerAttempt(attempt.id, newRequestId(), lastQueued.body);
+      setSent(DONE_TEXT.steer);
+      setLastQueued(null);
+    } catch (failure) {
+      setError(describeCommandError(failure));
+    } finally {
+      setBusy(false);
+      queue.retry?.();
+    }
+  };
+  // «Editar»: se saca de la cola y vuelve a la caja, para cambiarla y enviarla otra vez.
+  const editQueued = async () => {
+    if (!lastQueued || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await cancelQueued(lastQueued.queueId);
+      setDraft(lastQueued.body);
+      setSent(null);
+      setLastQueued(null);
+      setTimeout(() => textRef.current?.focus(), 0);
+    } catch (failure) {
+      setError(describeCommandError(failure));
+    } finally {
+      setBusy(false);
+      queue.retry?.();
     }
   };
 
-  return (
-    <section className="aq" aria-label="Instrucciones en cola" data-testid="attempt-queue">
-      <div className="aq__head">
-        <h4 className="ssec__label">Instrucciones en cola</h4>
-        <span className="aq__count" data-testid="aq-count" aria-live="polite">{items.length === 1 ? '1 pendiente' : `${items.length} pendientes`}</span>
-      </div>
+  const addReference = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const link = await queryAdeCore('deep_link_generate', contextSource);
+      if (link.status !== 'ready') throw new Error('link_stale: vuelve a revisar la selección antes de adjuntarla.');
+      const ref = `\nContexto verificado: ${link.canonical}`;
+      setDraft((text) => (text.length + ref.length > MAX_QUEUE_CHARS ? text : text + ref));
+      reset();
+    } catch (e) {
+      setError(describeCommandError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
+  const onKeyDown = (event) => {
+    // Enter envía (encola); Ctrl+Enter, al turno en curso; Ctrl+Mayús+Enter, detiene y envía. Mayús+Enter es un salto de línea.
+    // No se actúa mientras se compone con un IME.
+    if (event.key !== 'Enter' || event.nativeEvent?.isComposing) return;
+    const mod = event.ctrlKey || event.metaKey;
+    if (!mod && event.shiftKey) return;
+    event.preventDefault();
+    send(mod ? (event.shiftKey ? 'stop_send' : 'steer') : mode);
+  };
+
+  // Los atajos se ven al mantener Ctrl; mientras tanto, en el tooltip de enviar y para el lector de pantalla.
+  const shortcutHint = MODE_ORDER.filter((id) => modes[id]?.enabled).map((id) => `${kbdText(keysFor(id))}: ${MODES[id].label.toLowerCase()}`).join(' · ');
+  return (
+    <section className="aq" aria-label="Instrucciones para el intento" data-testid="attempt-queue">
+      <span className="sr-only" data-testid="aq-count" aria-live="polite">{items.length === 1 ? '1 pendiente' : `${items.length} pendientes`}</span>
+      {items.length > 0 && (
+        <div className="aq-pend">
+          <div className="x-lbl aq-pend-h"><span>Pendientes · {items.length}</span><span>se entregan al acabar el turno</span></div>
+          <ol className="aq-list" aria-label="Pendientes, en el orden en que se entregarán" data-testid="aq-pending">
+            {items.map((item) => (
+              <li key={item.queue_id} className="aq-item" data-testid={`aq-item-${item.queue_id}`} data-status={item.status}>
+                <span className="aq-item-b">{preview(item.body)}</span>
+                <ItemMeta item={item} position={item.position} />
+                {item.status === 'queued' ? (
+                  <button type="button" className="x-ib" title="Cancelar" disabled={cancelling === item.queue_id} onClick={() => cancel(item.queue_id)} aria-label={`Cancelar la instrucción ${item.position}`} data-testid={`aq-cancel-${item.queue_id}`}><Icono nombre="cerrar" size={15} /></button>
+                ) : (
+                  <span className="aq-why">Se está entregando: ya no se puede cancelar.</span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {cancelError && <Notice error={cancelError} testId="aq-cancel-error" />}
+      {queue.error && !data && <p className="aq-note" role="status" data-testid="aq-read-error">No se pudo leer la cola del Core; se reintentará.</p>}
+
+      {sent && (
+        <ComposerNotice
+          icon="reloj"
+          testId="aq-sent"
+          onClose={() => { setSent(null); setLastQueued(null); }}
+          action={lastQueued && (
+            <>
+              <button type="button" className="cnotice__btn" disabled={busy} onClick={editQueued}>Editar</button>
+              <button type="button" className="cnotice__btn" disabled={busy || !modes.steer?.enabled} title={modes.steer?.enabled ? 'La entrega en el turno en curso' : modes.steer?.reason} onClick={sendNow}>Enviar ahora</button>
+            </>
+          )}
+        >
+          {sent}
+        </ComposerNotice>
+      )}
+      {running && !sent && <UsageNotice />}
       {running && (
-        <div className="aq__composer" data-testid="aq-composer">
-          <div className="aq__modes" role="radiogroup" aria-label="Qué hace enviar">
-            {MODE_ORDER.map((id) => {
-              const info = modes[id];
-              const enabled = Boolean(info?.enabled);
-              return (
-                <label key={id} className={`aq__mode${enabled ? '' : ' aq__mode--off'}`} title={enabled ? undefined : info?.reason ?? unknownReason ?? undefined}>
-                  <input
-                    type="radio"
-                    name={`aq-mode-${attempt.id}`}
-                    checked={mode === id}
-                    disabled={!enabled || busy}
-                    onChange={() => choose(id)}
-                    aria-describedby={enabled ? undefined : `aq-why-${id}-${attempt.id}`}
-                    data-testid={MODES[id].testid}
-                  />
-                  {MODES[id].label} <span className="aq__why" id={enabled ? undefined : `aq-why-${id}-${attempt.id}`}>{enabled ? MODES[id].why : info?.reason ?? unknownReason}</span>
-                </label>
-              );
-            })}
-          </div>
-          {contextSource && <button type="button" className="lk" disabled={busy || !active} onClick={async () => {
-            setBusy(true); setError(null);
-            try {
-              const link = await queryAdeCore('deep_link_generate', contextSource);
-              if (link.status !== 'ready') throw new Error('link_stale: vuelve a revisar la selección antes de adjuntarla.');
-              const ref = `\nContexto verificado: ${link.canonical}`;
-              setDraft((text) => { if (text.length + ref.length > MAX_QUEUE_CHARS) return text; return text + ref; });
-              reset();
-            } catch (e) { setError(describeCommandError(e)); }
-            finally { setBusy(false); }
-          }}>Añadir referencia del archivo actual</button>}
+        <div className="x-comp aq-comp" data-testid="aq-composer">
           <textarea
-            className="aq__text"
+            ref={textRef}
+            className="x-comp-field"
             aria-label="Instrucción para el intento"
-            rows={3}
+            aria-describedby={`aq-hint-${attempt.id}`}
+            placeholder={`Instrucción para ${agentName(attempt.provider)} · intento ${attemptLetter(attempt.n)}…`}
+            rows={1}
             maxLength={MAX_QUEUE_CHARS}
             value={draft}
             disabled={busy || Boolean(blocked)}
@@ -251,63 +337,65 @@ export function AttemptQueue({ attempt, active = true, contextSource }) {
             onKeyDown={onKeyDown}
             data-testid="aq-text"
           />
-          <p className="aq__hint" data-testid="aq-enter-hint">{spec.hint}</p>
-          {blocked && <p className="cap-note cap-note--warn" role="status" data-testid="aq-blocked">{blocked}</p>}
-          {confirming && (
-            <div className="ade-notice ade-notice--warn" role="alertdialog" aria-label="Confirmar detener y enviar" data-testid="aq-confirm">
-              <span>Esto interrumpe el turno en curso. El Core solo enviará la instrucción cuando el proveedor confirme la parada; si no la confirma, no se envía nada y el intento sigue.</span>
-              <div className="nat__actions">
-                <button type="button" className="btn btn--primary btn--sm" onClick={doSend} data-testid="aq-confirm-yes">Detener y enviar</button>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirming(false)} data-testid="aq-confirm-no">Cancelar</button>
-              </div>
-            </div>
-          )}
-          <div className="nat__actions">
-            <button type="button" className="btn btn--primary btn--sm" disabled={busy || !body || Boolean(blocked) || confirming} onClick={send} data-testid="aq-send">{busy ? spec.working : spec.action}</button>
+          <span className="sr-only" id={`aq-hint-${attempt.id}`} data-testid="aq-enter-hint">{shortcutHint}. Mayús+Enter inserta un salto de línea.</span>
+          <div className="x-r">
+            {contextSource && (
+              <button type="button" className="x-ib x-comp-ib" title="Añadir referencia del archivo actual" aria-label="Añadir referencia del archivo actual" disabled={busy || !active} onClick={addReference}>
+                <Icono nombre="clip" size={16} />
+              </button>
+            )}
+            <span className="aq-keys" role="group" aria-label="Formas de enviar">
+              {MODE_ORDER.map((id) => {
+                const info = modes[id];
+                const enabled = Boolean(info?.enabled);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`aq-key ${id === mode ? 'is-default' : ''}`}
+                    disabled={!enabled || busy}
+                    title={enabled ? `${MODES[id].label} · ${MODES[id].why} (${kbdText(keysFor(id))})` : info?.reason ?? unknownReason ?? ''}
+                    onClick={() => send(id)}
+                    data-testid={MODES[id].testid}
+                    data-enabled={enabled ? 'true' : 'false'}
+                  >
+                    <Kbd keys={keysFor(id)} />
+                    <span>{MODES[id].short}</span>
+                  </button>
+                );
+              })}
+            </span>
+            <span className="x-vacio" />
+            <ContextRing />
+            <button type="button" className="x-send" aria-label={busy ? spec.working : spec.action} title={`${spec.action} · ${shortcutHint}`} disabled={busy || !body || Boolean(blocked) || confirming} onClick={() => send()} data-testid="aq-send">
+              {/* La marca del agente dice a quién va la instrucción: al intento, no a tu chat. */}
+              <ProviderMark provider={attempt.provider} size={16} />
+            </button>
           </div>
-          {sent && <p role="status" data-testid="aq-sent">{sent}</p>}
-          {error && (
-            <div className="ade-notice ade-notice--error" role="alert" data-testid="aq-error">
-              <span>{error.message}</span>
-              {error.detail !== error.message && <details><summary>Detalle técnico</summary><code>{error.detail}</code></details>}
-            </div>
-          )}
         </div>
       )}
-
-      {queue.error && !data && <p className="cap-note cap-note--warn" role="status" data-testid="aq-read-error">No se pudo leer la cola del Core; se reintentará.</p>}
-
-      {items.length > 0 && (
-        <ol className="aq__list" aria-label="Pendientes, en el orden en que se entregarán" data-testid="aq-pending">
-          {items.map((item) => (
-            <li key={item.queue_id} className="aq__item" data-testid={`aq-item-${item.queue_id}`} data-status={item.status}>
-              <ItemMeta item={item} position={item.position} />
-              <pre className="aq__body">{preview(item.body)}</pre>
-              {item.status === 'queued' ? (
-                <button type="button" className="btn btn--ghost btn--sm" disabled={cancelling === item.queue_id} onClick={() => cancel(item.queue_id)} aria-label={`Cancelar la instrucción ${item.position}`} data-testid={`aq-cancel-${item.queue_id}`}>{cancelling === item.queue_id ? 'Cancelando…' : 'Cancelar'}</button>
-              ) : (
-                <span className="aq__why">Se está entregando: ya no se puede cancelar.</span>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-      {cancelError && (
-        <div className="ade-notice ade-notice--error" role="alert" data-testid="aq-cancel-error">
-          <span>{cancelError.message}</span>
-          {cancelError.detail !== cancelError.message && <details><summary>Detalle técnico</summary><code>{cancelError.detail}</code></details>}
+      {running && blocked && <p className="aq-note aq-note--warn" role="status" data-testid="aq-blocked">{blocked}</p>}
+      {confirming && (
+        <div className="c-aviso c-aviso--warn aq-confirm" role="alertdialog" aria-label="Confirmar detener y enviar" data-testid="aq-confirm">
+          <span className="ic"><Icono nombre="alerta" size={18} /></span>
+          <span>Esto interrumpe el turno en curso. Solo se envía cuando el proveedor confirme la parada.</span>
+          <span className="a">
+            <button type="button" className="x-btn x-sm x-gho" onClick={() => setConfirming(false)} data-testid="aq-confirm-no">Cancelar</button>
+            <button type="button" className="x-btn x-sm x-pri" onClick={() => doSend('stop_send')} data-testid="aq-confirm-yes">Detener y enviar</button>
+          </span>
         </div>
       )}
+      {error && <Notice error={error} testId="aq-error" />}
 
       {finished.length > 0 && (
-        <details className="aq__finished" data-testid="aq-finished">
+        <details className="aq-hist" data-testid="aq-finished">
           <summary>Historial ({finished.length})</summary>
-          <ol className="aq__list" aria-label="Instrucciones ya resueltas">
+          <ol className="aq-list" aria-label="Instrucciones ya resueltas">
             {finished.map((item) => (
-              <li key={item.queue_id} className={`aq__item aq__item--${item.status}`} data-testid={`aq-item-${item.queue_id}`} data-status={item.status}>
+              <li key={item.queue_id} className={`aq-item aq-item--${item.status}`} data-testid={`aq-item-${item.queue_id}`} data-status={item.status}>
+                <span className="aq-item-b">{preview(item.body)}</span>
                 <ItemMeta item={item} position={null} />
-                <pre className="aq__body">{preview(item.body)}</pre>
-                {item.status === 'failed' && <p className="aq__why" data-testid={`aq-reason-${item.queue_id}`}>{FAILURE_TEXT[item.failure] ?? 'No se entregó.'}</p>}
+                {item.status === 'failed' && <span className="aq-why" data-testid={`aq-reason-${item.queue_id}`}>{FAILURE_TEXT[item.failure] ?? 'No se entregó.'}</span>}
               </li>
             ))}
           </ol>

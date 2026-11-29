@@ -1,29 +1,33 @@
-// ChatInputBar.jsx — caja de entrada del chat (crema, redondeada, según diseño web)
-// con menciones de archivo (@) y selector de modelo.
+// ChatInputBar.jsx — el compositor de los tableros 05 y 06: el texto arriba y, debajo,
+// adjuntar, el modo («Preguntar ⌄»), el modelo con su razonamiento («lixbon-coder ·
+// Medio ⌄») y enviar. Con menciones de archivo (@) y comandos (/).
 //
 // El menú "/", el de @-menciones y el de opciones del agente se montan en un
 // portal sobre <body> con posición fija: `.shell__center` tiene overflow:hidden
 // (lo necesita el panel redondeado) y eso los recortaba — igual que Select.jsx.
+import { UsageNotice } from '../components/ComposerNotice';
+import { ContextRing } from '../components/ContextRing';
+import { Kbd } from '../components/Kbd';
+import { useClaudeUsage } from '../store/claudeSession';
+import { liveWindow } from '../lib/claudeUsage';
 import { Fragment, useRef, useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { useChatStore, useSessionsStore, CHAT_MODES } from '../store/chatStore';
+import { useChatStore, useSessionsStore } from '../store/chatStore';
 import { useAppStore } from '../store/appStore';
-import { listFiles } from '../lib/tauri';
+import { listFiles, pickDirectory } from '../lib/tauri';
+import { open as openFilesDialog } from '@tauri-apps/plugin-dialog';
 import { runCommand } from '../lib/commands';
 import { useAnchoredAbove } from '../lib/useAnchoredPopover';
-import { ModelPicker } from './ModelPicker';
-import { Select } from '../components/Select';
-import { CLAUDE_MODES, claudeModelOptions } from '../lib/claudeCode';
+import { ModelMenu } from './ModelMenu';
+import { PlusMenu } from './PlusMenu';
+import { Icono } from '@lixbon/icons';
+import { LIXBON_MODES, CLAUDE_COMPOSER_MODES, lixbonModeOf, applyLixbonMode } from './composerModes';
+import { FileIcon } from '../editor/FileIcon';
 import { SLASH_COMMANDS, GROUP_LABELS, CLAUDE_ALIASES, claudeSlashCommands } from './slashCommands';
 import { prepareOrchestrate } from '../store/orchStore';
 import { useDraftStore, EMPTY_DRAFT, setDraftText, setDraftImages, setDraftMentions } from '../store/draftStore';
-import { Switch } from '../components/Switch';
-import { ClaudeMark } from '../components/Logo';
-import { EffortSlider } from './EffortSlider';
-import { ComposerQuota } from './ComposerQuota';
-import { ProgressRing } from '../components/Ring';
 import {
-  IconStop, IconX, IconFileCode, IconHammer, IconClip, IconChevronDown, IconAt, IconArrowUp,
+  IconStop, IconX, IconFileCode, IconHammer, IconArrowUp,
   IconPlus, IconTerminal, IconHistory, IconFolder, IconSun,
   IconGitCommit, IconChart, IconList, IconCheck, IconUser,
   IconPuzzle, IconGear,
@@ -81,8 +85,7 @@ export function ChatInputBar() {
   const agentPopRef = useRef(null);
 
   const {
-    send, stop, streaming, chatMode, setChatMode, cycleChatMode,
-    autoApprove, setAutoApprove, autoRunCommands, setAutoRunCommands,
+    send, stop, streaming, chatMode, autoApprove, autoRunCommands,
   } = useChatStore();
   const workspaceRoot = useAppStore((s) => s.workspaceRoot);
   // La ventana la fija lixbon por modelo; se recalcula al cambiar de modelo o llegar el catálogo.
@@ -90,27 +93,24 @@ export function ChatInputBar() {
   const messages = useChatStore((s) => s.messages);
   const engine = useChatStore((s) => s.engine);
   const ccContext = useChatStore((s) => s.ccContext);
-  const ccModel = useChatStore((s) => s.ccModel);
-  const setCcModel = useChatStore((s) => s.setCcModel);
+  const contextUsage = useChatStore((s) => s.contextUsage);
   const ccCommands = useChatStore((s) => s.ccCommands);
-  const ccModels = useChatStore((s) => s.ccModels);
   const ccMode = useChatStore((s) => s.ccMode);
   const setCcMode = useChatStore((s) => s.setCcMode);
-  const ccEffort = useChatStore((s) => s.ccEffort);
-  const setCcEffort = useChatStore((s) => s.setCcEffort);
   const activeKey = useSessionsStore((s) => s.activeKey);
   const isClaude = engine === 'claude';
   const locked = streaming && !isClaude;
   const agentActive = !!workspaceRoot;
-  const modes = isClaude ? CLAUDE_MODES : CHAT_MODES;
-  const currentMode = isClaude ? ccMode : chatMode;
+  const modes = isClaude ? CLAUDE_COMPOSER_MODES : LIXBON_MODES;
+  const currentMode = isClaude ? ccMode : lixbonModeOf({ chatMode, autoApprove, autoRunCommands });
   const mode = modes.find((m) => m.id === currentMode) || modes[0];
-  const pickMode = isClaude ? setCcMode : setChatMode;
-  const modelOptions = useMemo(() => claudeModelOptions(ccModels, ccModel), [ccModels, ccModel]);
-  const effortLevels = useMemo(() => {
-    const m = (ccModels || []).find((x) => (ccModel ? x.value === ccModel : x.value === 'default'));
-    return m?.supportsEffort && Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels : [];
-  }, [ccModels, ccModel]);
+  const pickMode = isClaude ? setCcMode : applyLixbonMode;
+  // Mayús Tab recorre los modos en el orden del menú (Claude Code, solo los de su ciclo).
+  const cycleMode = () => {
+    const ring = isClaude ? modes.filter((m) => m.cycle) : modes;
+    const i = ring.findIndex((m) => m.id === currentMode);
+    pickMode(ring[(i + 1) % ring.length].id);
+  };
 
   // Claude Code arranca al abrir su sesión: así anuncia modelos y comandos
   // antes del primer mensaje y la primera respuesta no espera al arranque.
@@ -121,16 +121,57 @@ export function ChatInputBar() {
   // Estimación gruesa (≈4 caracteres por token): basta para avisar antes de
   // que el modelo empiece a recortar la conversación.
   const ctxWindow = isClaude ? ccContext.window : contextWindow;
+  // Con Claude Code, el límite que cuenta es el de su plan (lo que dice /usage).
+  const ccUsage = useClaudeUsage();
+  const claudeBuckets = useMemo(() => {
+    const w = (x) => { const v = liveWindow(x); return v ? { percent: v.percent ?? 0, reset_at: v.resetAt ? new Date(v.resetAt * 1000).toISOString() : null } : null; };
+    return { session: w(ccUsage.session), week: w(ccUsage.week) };
+  }, [ccUsage.session, ccUsage.week]);
   const contextPct = useMemo(() => {
     if (isClaude) return Math.min(100, Math.round((ccContext.used / ccContext.window) * 100));
+    if (contextUsage) return Math.min(100, Math.round((contextUsage.used / (contextUsage.total || contextWindow)) * 100));
     const chars = messages.reduce((n, m) => n + (m.content?.length || 0), 0) + text.length;
     return Math.min(100, Math.round((chars / 4 / contextWindow) * 100));
-  }, [messages, text, contextWindow, isClaude, ccContext]);
+  }, [messages, text, contextWindow, isClaude, ccContext, contextUsage]);
+
+  // Reparto del contexto para el anillo. Lixbon: el que manda el gateway en cada turno (sistema,
+  // herramientas y MCP, resumen, mensajes) o, antes del primer turno, una estimación por caracteres.
+  // Claude Code: entrada nueva, escrita en caché y leída de caché, del último mensaje.
+  const contextDetail = useMemo(() => {
+    if (isClaude) {
+      const p = ccContext.parts;
+      const parts = p ? [
+        { id: 'cached', label: 'Leído de caché', n: p.cached },
+        { id: 'cacheWrite', label: 'Escrito en caché', n: p.cacheWrite },
+        { id: 'messages', label: 'Entrada nueva', n: p.input },
+      ] : [{ id: 'messages', label: 'Conversación', n: ccContext.used }];
+      return { used: ccContext.used, total: ccContext.window, parts, estimated: !p, turn: p ? { input: p.input + p.cacheWrite, cached: p.cached, output: p.output } : null };
+    }
+    const total = contextUsage?.total || contextWindow;
+    if (contextUsage) {
+      const b = contextUsage.breakdown || {};
+      const parts = [
+        { id: 'system', label: 'Sistema', n: b.system || 0 },
+        { id: 'tools', label: 'Herramientas y MCP', n: b.tools || 0 },
+        { id: 'summary', label: 'Resumen', n: b.summary || 0 },
+        { id: 'messages', label: 'Mensajes', n: b.messages || 0 },
+      ];
+      const sum = parts.reduce((a, x) => a + x.n, 0);
+      if (sum < contextUsage.used) parts[3].n += contextUsage.used - sum; // la respuesta va con los mensajes
+      return { used: contextUsage.used, total, parts, estimated: false, turn: contextUsage.turn };
+    }
+    const chars = messages.reduce((n, m) => n + (m.content?.length || 0), 0);
+    const parts = [
+      { id: 'messages', label: 'Mensajes', n: Math.round(chars / 4) },
+      { id: 'draft', label: 'Borrador', n: Math.round(text.length / 4) },
+    ];
+    return { used: parts[0].n + parts[1].n, total, parts, estimated: true, turn: null };
+  }, [isClaude, ccContext, contextUsage, contextWindow, messages, text]);
 
   // Otros paneles (Diseño, búsqueda…) pueden dejar texto preparado aquí.
   useEffect(() => {
     const onCompose = (e) => {
-      if (!barRef.current || barRef.current.offsetParent === null) return; // instancia oculta
+      if (!barRef.current || barRef.current.offsetParent === null || barRef.current.closest('[inert]')) return; // instancia oculta (display:none o modo retenido e inerte)
       const add = e.detail?.text || '';
       setText((prev) => (prev ? `${prev}\n${add}` : add));
       requestAnimationFrame(() => textareaRef.current?.focus());
@@ -142,7 +183,7 @@ export function ChatInputBar() {
   // Mensajes en cola que vuelven a la caja (editar, o Detener antes de entregarlos).
   useEffect(() => {
     const onRestore = (e) => {
-      if (!barRef.current || barRef.current.offsetParent === null) return;
+      if (!barRef.current || barRef.current.offsetParent === null || barRef.current.closest('[inert]')) return;
       const drafts = e.detail?.drafts || [];
       if (!drafts.length) return;
       setText((prev) => [...drafts.map((d) => d.text.trim()).filter(Boolean), prev].filter(Boolean).join('\n\n'));
@@ -164,12 +205,13 @@ export function ChatInputBar() {
 
   // El botón de opciones también se abre desde el comando /mode.
   useEffect(() => {
-    const onToggle = () => setAgentMenuOpen((v) => !v);
+    const onToggle = () => { if (!agentBtnRef.current?.closest('[inert]')) setAgentMenuOpen((v) => !v); };
     window.addEventListener('lixbon:toggle-agent-menu', onToggle);
     return () => window.removeEventListener('lixbon:toggle-agent-menu', onToggle);
   }, []);
 
-  const agentMenuPos = useAnchoredAbove(agentBtnRef, agentMenuOpen, { align: 'left' });
+  const agentMenuAnchor = useAnchoredAbove(agentBtnRef, agentMenuOpen, { align: 'right', gap: 6 });
+  const agentMenuPos = agentMenuAnchor ? { ...agentMenuAnchor, right: Math.max(8, agentMenuAnchor.right) } : null;
 
   useEffect(() => {
     if (!agentMenuOpen) return;
@@ -177,14 +219,21 @@ export function ChatInputBar() {
       if (agentBtnRef.current?.contains(e.target) || agentPopRef.current?.contains(e.target)) return;
       setAgentMenuOpen(false);
     };
-    const onKey = (e) => { if (e.key === 'Escape') setAgentMenuOpen(false); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setAgentMenuOpen(false); return; }
+      // 1..n eligen el modo de esa fila.
+      if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const target = modes[Number(e.key) - 1];
+        if (target) { e.preventDefault(); pickMode(target.id); setAgentMenuOpen(false); textareaRef.current?.focus(); }
+      }
+    };
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [agentMenuOpen]);
+  }, [agentMenuOpen, modes, pickMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addFiles = async (files) => {
     for (const f of files) {
@@ -257,7 +306,7 @@ export function ChatInputBar() {
   }, [text, isClaude, ccCommands]);
   const slashOpen = slashMatches.length > 0;
   useEffect(() => {
-    if (slashOpen) document.querySelector('.cmdmenu .cmdrow.is-sel')?.scrollIntoView({ block: 'nearest' });
+    if (slashOpen) document.querySelector('.x-cmdmenu .x-cmdrow.on')?.scrollIntoView({ block: 'nearest' });
   }, [slashSel, slashOpen]);
   const menuOpen = mentionQuery !== null && mentionMatches.length > 0;
   const cmdmenuPos = useAnchoredAbove(barRef, slashOpen, { matchWidth: true });
@@ -297,12 +346,33 @@ export function ChatInputBar() {
     requestAnimationFrame(() => el?.focus());
   };
 
-  const insertAt = () => {
-    const next = text && !/\s$/.test(text) ? `${text} @` : `${text}@`;
-    setText(next);
-    detectMention(next, next.length);
-    requestAnimationFrame(() => textareaRef.current?.focus());
+  // ── Menú «+» ───────────────────────────────────────────────────────────
+  const relOf = (path) => (workspaceRoot && path.startsWith(workspaceRoot) ? path.slice(workspaceRoot.length).replace(/^[\\/]/, '') : path);
+  const nameOf = (path) => path.split(/[\\/]/).filter(Boolean).pop() || path;
+  const addMention = (m) => setMentions((prev) => (prev.some((x) => x.path === m.path) ? prev : [...prev, m]));
+  const insertAtCaret = (str) => {
+    const el = textareaRef.current;
+    const caret = el ? el.selectionStart : text.length;
+    const before = text.slice(0, caret);
+    const pad = before && !/\s$/.test(before) ? ' ' : '';
+    const value = before + pad + str + text.slice(caret);
+    setText(value);
+    detectMention(value, caret + pad.length + str.length);
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(caret + pad.length + str.length, caret + pad.length + str.length); });
   };
+  const attachFiles = async () => {
+    try {
+      const picked = await openFilesDialog({ multiple: true, directory: false, defaultPath: workspaceRoot || undefined });
+      for (const path of [].concat(picked || [])) addMention({ name: nameOf(path), path, rel: relOf(path) });
+    } catch { /* cancelado o sin diálogo nativo */ }
+  };
+  const mentionFolder = async () => {
+    try {
+      const path = await pickDirectory({ defaultPath: workspaceRoot || undefined });
+      if (path) addMention({ name: nameOf(path), path, rel: relOf(path), kind: 'folder' });
+    } catch { /* cancelado */ }
+  };
+  const mentionIntegration = (name) => addMention({ name, path: `mcp:${name}`, rel: name, kind: 'integration' });
 
   const handleSend = () => {
     if (locked || (!text.trim() && !images.length)) return;
@@ -350,7 +420,13 @@ export function ChatInputBar() {
     }
     if (e.key === 'Tab' && e.shiftKey && workspaceRoot) {
       e.preventDefault();
-      cycleChatMode();
+      cycleMode();
+      return;
+    }
+    // Mientras el agente trabaja: Esc lo detiene (Enter sigue poniendo en cola).
+    if (e.key === 'Escape' && streaming) {
+      e.preventDefault();
+      stop();
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -360,20 +436,24 @@ export function ChatInputBar() {
   };
 
   return (
-    <div className={`chat-inputbar ${isClaude ? 'chat-inputbar--claude' : ''}`} ref={barRef}>
+    <>
+    {!isClaude && <UsageNotice />}
+    <div className={`x-comp chat-inputbar ${isClaude ? 'chat-inputbar--claude' : ''}`} ref={barRef}>
       {slashOpen && cmdmenuPos && createPortal(
-        <div className="cmdmenu" style={cmdmenuPos}>
+        <div className="c-menu x-cmdmenu" style={cmdmenuPos} role="listbox" aria-label="Comandos">
           {slashMatches.map((c, i) => (
             <Fragment key={c.cmd}>
-              {c.group && c.group !== slashMatches[i - 1]?.group && <div className="cmdmenu__group">{GROUP_LABELS[c.group]}</div>}
+              {c.group && c.group !== slashMatches[i - 1]?.group && <div className="c-menu-l">{GROUP_LABELS[c.group]}</div>}
               <div
-                className={`cmdrow ${i === slashSel ? 'is-sel' : ''}`}
+                role="option"
+                aria-selected={i === slashSel}
+                className={`c-mi x-cmdrow ${i === slashSel ? 'on' : ''}`}
                 onPointerEnter={() => setSlashSel(i)}
                 onMouseDown={(e) => { e.preventDefault(); pickSlash(c); }}
               >
-                <span className="cmdrow__icon"><c.Icon size={13} /></span>
-                <span className="cmdrow__name">/{c.cmd}{c.hint ? <span className="cmdrow__hint"> {c.hint}</span> : null}</span>
-                <span className="cmdrow__desc" title={c.desc}>{c.desc}</span>
+                <c.Icon size={15} />
+                <span className="x-cmdrow-name">/{c.cmd}{c.hint ? <span className="x-cmdrow-hint"> {c.hint}</span> : null}</span>
+                <span className="k x-cmdrow-desc" title={c.desc}>{c.desc}</span>
               </div>
             </Fragment>
           ))}
@@ -381,43 +461,20 @@ export function ChatInputBar() {
         document.body,
       )}
 
-      {(images.length > 0 || mentions.length > 0) && (
-        <div className="chat-inputbar__chips">
-          {mentions.map((m) => (
-            <span key={m.path} className="ctx-chip" title={m.rel}>
-              <IconFileCode size={13} />
-              @{m.name}
-              <button
-                onClick={() => setMentions((prev) => prev.filter((x) => x.path !== m.path))}
-                title="Quitar mención"
-              >
-                <IconX size={12} />
-              </button>
-            </span>
-          ))}
-          {images.map((img, i) => (
-            <span key={i} className="img-chip" title={img.name}>
-              <img src={img.dataUrl} alt={img.name} />
-              <button onClick={() => setImages((prev) => prev.filter((_, k) => k !== i))} title="Quitar imagen">
-                <IconX size={11} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-
       {menuOpen && mentionMenuPos && createPortal(
-        <div className="mention-menu" style={mentionMenuPos}>
+        <div className="c-menu x-cmdmenu" style={mentionMenuPos} role="listbox" aria-label="Archivos">
           {mentionMatches.map((f, i) => (
             <div
               key={f.path}
-              className={`mention-menu__item ${i === mentionSel ? 'is-selected' : ''}`}
+              role="option"
+              aria-selected={i === mentionSel}
+              className={`c-mi x-cmdrow ${i === mentionSel ? 'on' : ''}`}
               onPointerEnter={() => setMentionSel(i)}
               onMouseDown={(e) => { e.preventDefault(); pickMention(f); }}
             >
-              <IconFileCode size={13} />
-              <span className="mention-menu__name">{f.name}</span>
-              <span className="mention-menu__rel">{f.rel}</span>
+              <FileIcon name={f.name} size={18} />
+              <span className="x-cmdrow-name">{f.name}</span>
+              <span className="k x-cmdrow-desc">{f.rel}</span>
             </div>
           ))}
         </div>,
@@ -433,16 +490,37 @@ export function ChatInputBar() {
         onChange={(e) => { addFiles([...e.target.files]); e.target.value = ''; }}
       />
 
+      {(images.length > 0 || mentions.length > 0) && (
+        <div className="x-chips x-comp-chips">
+          {mentions.map((m) => (
+            <span key={m.path} className="x-chf x-comp-att" title={m.rel}>
+              {m.kind === 'folder' ? <Icono nombre="carpeta" size={16} /> : m.kind === 'integration' ? <Icono nombre="apps" size={16} /> : <FileIcon name={m.name} size={16} />}
+              {m.name}
+              <button type="button" onClick={() => setMentions((prev) => prev.filter((x) => x.path !== m.path))} aria-label={`Quitar ${m.name}`} title="Quitar">
+                <IconX size={13} />
+              </button>
+            </span>
+          ))}
+          {images.map((img, i) => (
+            <span key={i} className="x-comp-img" title={img.name}>
+              <img src={img.dataUrl} alt={img.name} />
+              <button type="button" onClick={() => setImages((prev) => prev.filter((_, k) => k !== i))} aria-label={`Quitar ${img.name}`} title="Quitar">
+                <IconX size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
-        className="chat-inputbar__textarea"
+        className="x-p x-comp-field chat-inputbar__textarea"
+        aria-label="Mensaje para el agente"
         placeholder={isClaude ? (!agentActive ? 'Abre una carpeta de trabajo para usar Claude Code'
           : streaming ? 'Claude está trabajando: lo que envíes queda en cola, /btw para preguntar al margen'
-            : 'Pídele algo a Claude Code, @ para mencionar un archivo')
+            : 'Responde o pide un cambio, @ para archivos, / para comandos')
           : !agentActive ? 'Pregunta lo que quieras, / para comandos'
-          : chatMode === 'plan' ? 'Describe qué quieres hacer y el agente propondrá un plan'
-            : chatMode === 'ask' ? 'Pregunta sobre el código, @ para mencionar un archivo'
-              : 'Pide algo, @ para mencionar un archivo, / para comandos'}
+            : messages.length ? 'Responde o pide un cambio…' : 'Pide algo, @ para archivos, / para comandos'}
         rows={1}
         value={text}
         onChange={onChange}
@@ -451,108 +529,80 @@ export function ChatInputBar() {
         disabled={locked}
       />
 
-      <div className="chat-inputbar__row">
-        {isClaude && (
-          <span className="chat-inputbar__engine" title="Estás hablando con Claude Code">
-            <ClaudeMark size={12} /><span className="chat-inputbar__engine-lbl">Claude Code</span>
+      <div className="x-r cs-tools">
+        <PlusMenu
+          disabled={locked}
+          onAttach={() => fileInputRef.current?.click()}
+          onAttachFiles={attachFiles}
+          onMentionFile={() => insertAtCaret('@')}
+          onMentionFolder={mentionFolder}
+          onMentionIntegration={mentionIntegration}
+          onSlash={() => { setText('/'); setSlashSel(0); requestAnimationFrame(() => textareaRef.current?.focus()); }}
+        />
+
+        {streaming && (
+          <span className="aq-keys" role="group" aria-label="Atajos mientras trabaja">
+            <button type="button" className="aq-key is-default" disabled={!text.trim() && !images.length} onClick={handleSend} title="Se envía cuando termine el turno (Enter)"><Kbd keys={['enter']} /><span>En cola</span></button>
+            <button type="button" className="aq-key" onClick={stop} title="Detener al agente (Esc)"><Kbd keys={['esc']} /><span>Detener</span></button>
           </span>
         )}
-        <div className="agentmenu-wrap">
-          <button
-            ref={agentBtnRef}
-            className={`chat-inputbar__mode ${agentActive ? `is-on mode--${mode.tone || mode.id}` : ''}`}
-            onClick={() => setAgentMenuOpen((v) => !v)}
-            aria-label={`Modo del chat: ${agentActive ? mode.label : 'Chat'}`}
-            title={workspaceRoot ? 'Modo del chat (Shift+Tab para alternar)' : 'Abre una carpeta de trabajo para usar el agente'}
-          >
-            {agentActive && <span className="modedot" />}
-            <span className="chat-inputbar__mode-lbl">{agentActive ? mode.label : 'Chat'}</span>
-            <IconChevronDown size={12} className={`chev ${agentMenuOpen ? 'is-flipped' : ''}`} />
-          </button>
-
-          {agentMenuOpen && agentMenuPos && createPortal(
-            <div className="agentmenu" ref={agentPopRef} style={agentMenuPos}>
-              {workspaceRoot ? (
-                <>
-                  <div className="agentmenu__title">
-                    <span>Modo</span>
-                    <span className="agentmenu__kbd"><kbd>Shift</kbd><kbd>Tab</kbd></span>
-                  </div>
-                  {modes.map((m) => (
-                    <button
-                      key={m.id}
-                      className={`modeopt mode--${m.tone || m.id} ${m.id === currentMode ? 'is-active' : ''}`}
-                      onClick={() => { pickMode(m.id); setAgentMenuOpen(false); textareaRef.current?.focus(); }}
-                    >
-                      <span className="modedot" />
-                      <span className="modeopt__text">
-                        <span className="modeopt__label">{m.label}</span>
-                        <span className="modeopt__desc">{m.desc}</span>
-                      </span>
-                      {m.id === currentMode && <IconCheck size={13} />}
-                    </button>
-                  ))}
-                  {!isClaude && chatMode === 'agent' && (
-                    <div className="agentmenu__opts">
-                      <div className="agentmenu__row">
-                        <span>Aplicar cambios sin preguntar</span>
-                        <Switch checked={autoApprove} onChange={setAutoApprove} label="Aplicar cambios sin preguntar" />
-                      </div>
-                      <div className="agentmenu__row">
-                        <span>Ejecutar comandos sin preguntar</span>
-                        <Switch checked={autoRunCommands} onChange={setAutoRunCommands} label="Ejecutar comandos sin preguntar" />
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="agentmenu__hint">Abre una carpeta de trabajo para usar los modos Agente, Plan y Preguntar.</p>
-              )}
-            </div>,
-            document.body,
-          )}
-        </div>
-
-        {isClaude
-          ? <Select up className="modelpicker modelpicker--claude" value={ccModel} onChange={setCcModel} options={modelOptions} title="Modelo de Claude Code" />
-          : <ModelPicker />}
-        {isClaude && effortLevels.length > 0 && (
-          <EffortSlider levels={effortLevels} value={ccEffort} onChange={setCcEffort} />
-        )}
-
-        <div className="chat-inputbar__fill" />
-
-        <button className="ic" onClick={() => fileInputRef.current?.click()} title="Adjuntar imagen (o pega con Ctrl+V)">
-          <IconClip size={15} />
-        </button>
-        {workspaceRoot && (
-          <button className="ic chat-inputbar__at" onClick={insertAt} title="Mencionar un archivo (@)">
-            <IconAt size={15} />
-          </button>
-        )}
-
-        {isClaude && <ComposerQuota />}
-
-        <span className="tipw chat-inputbar__ctx">
-          <ProgressRing value={contextPct} size={20} />
-          <span className="tip mono">Contexto {contextPct}% · {ctxWindow.toLocaleString('es')} tokens</span>
-        </span>
 
         {streaming && (!isClaude || (!text.trim() && !images.length)) ? (
-          <button className="chat-inputbar__send" onClick={stop} title="Detener">
-            <IconStop size={14} />
+          <button type="button" className="x-send" onClick={stop} title="Detener (Esc) · Enter pone tu mensaje en cola" aria-label="Detener">
+            <IconStop size={15} />
           </button>
         ) : (
           <button
-            className="chat-inputbar__send"
+            type="button"
+            className="x-send"
             onClick={handleSend}
             disabled={!text.trim() && !images.length}
             title={streaming ? 'Poner en cola (Enter)' : 'Enviar (Enter)'}
+            aria-label={streaming ? 'Poner en cola' : 'Enviar'}
           >
-            <IconArrowUp size={16} />
+            <IconArrowUp size={15} />
           </button>
         )}
       </div>
     </div>
+
+    <div className="cs-row">
+      <ModelMenu contextPct={contextPct} contextWindow={ctxWindow} />
+      <button
+        ref={agentBtnRef}
+        type="button"
+        className={`cs-sel cs-sel--mode ${agentMenuOpen ? 'on' : ''}`}
+        onClick={() => setAgentMenuOpen((v) => !v)}
+        disabled={!agentActive}
+        aria-haspopup="menu"
+        aria-expanded={agentMenuOpen}
+        aria-label={`Modo del chat: ${agentActive ? mode.label : 'Chat'}`}
+        title={agentActive ? `${mode.label} · Mayús Tab para cambiar` : 'Abre una carpeta de trabajo para usar los modos'}
+      >
+        <span className="cs-sel-t">{agentActive ? mode.label : 'Chat'}</span>
+      </button>
+      {agentMenuOpen && agentMenuPos && createPortal(
+        <div className="cs-menu cs-mode-menu" ref={agentPopRef} style={agentMenuPos} role="menu" aria-label="Modo">
+          <div className="cs-l">Modo<span>Mayús Tab</span></div>
+          {modes.map((m, i) => (
+            <button
+              key={m.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={m.id === currentMode}
+              className={`cs-mi cs-mi--two ${m.id === currentMode ? 'on' : ''} ${m.tone === 'danger' ? 'cs-mi--dan' : ''}`}
+              onClick={() => { pickMode(m.id); setAgentMenuOpen(false); textareaRef.current?.focus(); }}
+            >
+              <span className="cs-mi-t"><b>{m.label}</b><span className="cs-mi-d">{m.desc}</span></span>
+              <span className="cs-mi-ck">{m.id === currentMode && <IconCheck size={16} />}</span>
+              {i < 9 && <span className="cs-mi-n" aria-hidden="true">{i + 1}</span>}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+      <ContextRing compact context={contextPct} window={ctxWindow} detail={contextDetail} usage={isClaude ? claudeBuckets : null} />
+    </div>
+    </>
   );
 }

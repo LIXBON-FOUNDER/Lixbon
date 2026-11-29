@@ -78,7 +78,7 @@ describe('JumpPaletteHost · Tasks finalizadas y estado del Project', () => {
     await screen.findByRole('option', { name: /Alpha/ });
     await loaded();
 
-    expect(labels('Tasks')).toHaveLength(4);
+    expect(labels('Tareas')).toHaveLength(4);
     fireEvent.change(input(), { target: { value: 'Refactor cerrado' } });
     const option = await screen.findByRole('option');
     expect(option.textContent).toContain('Estado done');
@@ -123,8 +123,8 @@ describe('JumpPaletteHost · recientes', () => {
     expect(recent[0]).toContain('Migrar esquema'); // la Attention (título de su Task) es la más reciente
     expect(recent[1]).toContain('Refactor cerrado');
     expect(recent[2]).toContain('Beta');
-    expect(labels('Projects')).toHaveLength(1);
-    expect(labels('Tasks').join(' ')).not.toContain('Refactor cerrado');
+    expect(labels('Proyectos')).toHaveLength(1);
+    expect(labels('Tareas').join(' ')).not.toContain('Refactor cerrado');
     expect(document.getElementById(input().getAttribute('aria-activedescendant')).textContent).toBe(recent[0]);
 
     // Solo IDs durables en el cliente; Core solo recibió lecturas.
@@ -138,7 +138,7 @@ describe('JumpPaletteHost · recientes', () => {
     // Buscar vuelve a la lista normal.
     fireEvent.change(input(), { target: { value: 'Beta' } });
     expect(group('Recientes')).toBeNull();
-    expect(labels('Projects')).toHaveLength(1);
+    expect(labels('Proyectos')).toHaveLength(1);
   });
 
   it('restaura los recientes en un montaje nuevo (cierre de la app) y descarta los IDs obsoletos', async () => {
@@ -182,7 +182,7 @@ describe('JumpPaletteHost · recientes', () => {
     await screen.findByRole('option', { name: /Alpha/ });
     await loaded();
     expect(group('Recientes')).toBeNull();
-    expect(labels('Projects')).toHaveLength(2);
+    expect(labels('Proyectos')).toHaveLength(2);
   });
 
   it('un destino rechazado como obsoleto no se recuerda', async () => {

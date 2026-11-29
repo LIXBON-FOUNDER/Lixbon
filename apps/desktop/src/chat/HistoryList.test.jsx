@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const rows = () => Array.from(document.querySelectorAll('.hist__title')).map((e) => e.textContent);
+const rows = () => Array.from(document.querySelectorAll('.x-hist-t .x-tt')).map((e) => e.textContent);
 const waitForAll = () => waitFor(() => expect(rows().sort()).toEqual(['Arreglar los estilos de Codex', 'Migrar la facturación', 'Revisar el CI de Claude']));
 
 describe('historial único', () => {
@@ -39,7 +39,7 @@ describe('historial único', () => {
     await waitForAll();
     expect(screen.getByTestId('hist-filter-all').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('hist-filter-codex').getAttribute('title')).toContain('1');
-    const marks = Array.from(document.querySelectorAll('.hist__mark')).map((e) => e.getAttribute('title')).sort();
+    const marks = Array.from(document.querySelectorAll('.x-hist-ic[title]')).map((e) => e.getAttribute('title')).sort();
     expect(marks).toEqual(['Claude Code', 'Codex', 'Lixbon']);
   });
 
@@ -70,10 +70,25 @@ describe('historial único', () => {
     render(<HistoryList />);
     await waitForAll();
     const codexRow = screen.getByText('Arreglar los estilos de Codex').closest('.hist__item');
-    expect(within(codexRow).queryByTitle('Eliminar')).toBeNull();
-    expect(within(codexRow).queryByTitle(/Archivar/)).toBeNull();
+    expect(within(codexRow).queryByLabelText('Más opciones')).toBeNull();
     const claudeRow = screen.getByText('Revisar el CI de Claude').closest('.hist__item');
-    expect(within(claudeRow).getByTitle('Eliminar')).toBeTruthy();
+    fireEvent.click(within(claudeRow).getByLabelText('Más opciones'));
+    expect(screen.getByText('Eliminar')).toBeTruthy();
+    expect(screen.getByText('Archivar')).toBeTruthy();
+    expect(screen.queryByText('Renombrar')).toBeNull(); // Claude Code no se renombra
+  });
+
+  it('la fila es de una línea y el menú «…» ofrece renombrar, archivar y eliminar', async () => {
+    render(<HistoryList />);
+    await waitForAll();
+    expect(document.querySelector('.x-hist-t .x-mt')).toBeNull();
+    expect(screen.getByText('Migrar la facturación').closest('.x-hist-btn').getAttribute('title')).toMatch(/^Migrar la facturación · Lixbon · /);
+    const row = screen.getByText('Migrar la facturación').closest('.hist__item');
+    fireEvent.click(within(row).getByLabelText('Más opciones'));
+    expect(screen.getByText('Renombrar')).toBeTruthy();
+    expect(row.className).toContain('is-menu');
+    fireEvent.click(screen.getByText('Renombrar'));
+    expect(row.querySelector('.hist__rename')).toBeTruthy();
   });
 
   it('la búsqueda también filtra las sesiones locales de Claude y Codex', async () => {

@@ -2,8 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { AttemptCompare } from './AttemptCompare';
-import { AttemptDetail } from './AttemptDetail';
-import { AttemptHistory } from './AttemptHistory';
+import { AttemptHost as AttemptDetail } from './testFixtures/AttemptHost';
 import { validateAttemptCompare } from './compareContract';
 import { resetOutstandingQueries } from './coreQueryPolicy';
 import { coreModelFromState } from './useCoreModel';
@@ -234,35 +233,7 @@ describe('Comparar intentos · cómo se llega', () => {
     return calls;
   }
 
-  it('en el historial se eligen de 2 a 4 intentos y Comparar los pide al Core en el orden elegido', async () => {
-    const calls = mountHistory(5);
-    render(<AttemptHistory taskId="t3" coreModel={V1} />);
-    await flush();
-    const button = screen.getByTestId('attempt-compare-open');
-    expect(button.disabled).toBe(true);
-    fireEvent.click(screen.getByTestId('pick-t3-a3'));
-    expect(button.disabled).toBe(true);
-    fireEvent.click(screen.getByTestId('pick-t3-a1'));
-    expect(button.disabled).toBe(false);
-    expect(button.textContent).toBe('Comparar (2)');
-    // Cuatro es el máximo: con cuatro elegidos, el quinto no se puede marcar.
-    fireEvent.click(screen.getByTestId('pick-t3-a2'));
-    fireEvent.click(screen.getByTestId('pick-t3-a4'));
-    expect(screen.getByTestId('pick-t3-a5').disabled).toBe(true);
-    expect(calls.filter((c) => c.payload?.query === 'attempt_compare')).toHaveLength(0);
-    fireEvent.click(button);
-    await flush();
-    expect(calls.find((c) => c.payload?.query === 'attempt_compare').payload.args).toEqual({ attempt_ids: ['t3-a3', 't3-a1', 't3-a2', 't3-a4'] });
-    expect(screen.getByTestId('attempt-compare')).toBeTruthy();
-  });
 
-  it('con un solo intento no hay nada que comparar y no se ofrece', async () => {
-    mountHistory(1);
-    render(<AttemptHistory taskId="t3" coreModel={V1} />);
-    await flush();
-    expect(screen.queryByTestId('attempt-compare-open')).toBeNull();
-    expect(screen.queryByTestId('pick-t3-a1')).toBeNull();
-  });
 
   it('un Fork se compara con su origen desde su procedencia, y el origen con sus bifurcaciones', async () => {
     const calls = [];

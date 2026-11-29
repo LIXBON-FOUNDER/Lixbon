@@ -8,6 +8,8 @@ import { CoreModelNotice } from './CoreModelNotice';
 import { MAX_CANDIDATES, MIN_CANDIDATES, isFinalStatus } from './raceContract';
 import { useCoreQuery } from './useCoreQuery';
 import { useProviderCapabilities } from './useProviderCapabilities';
+import { AdeModal } from './AdeModal';
+import { Icono } from '@lixbon/icons';
 import './NewAttemptForm.css';
 
 /**
@@ -156,11 +158,10 @@ export function AttemptRace({ attempt, onOpenAttempt, active = true }) {
           {error.detail !== error.message && <details><summary>Detalle técnico</summary><code>{error.detail}</code></details>}
         </div>
       )}
-      {!open ? (
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(true)} data-testid="attempt-race-open">Race…</button>
-      ) : (
+      <button type="button" className="x-btn ade-lineage-btn" onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="attempt-race-open"><Icono nombre="rayo" size={16} />Race</button>
+      {open && (
+        <AdeModal wide title="Lanzar un Race" sub={`De 2 a 4 intentos nuevos y comparables a partir de ${attempt.id}`} icon="rayo" onClose={() => { if (!busy) { setOpen(false); setError(null); } }}>
         <form className="nat__form" onSubmit={submit} data-testid="attempt-race-form">
-          <h3 className="ssec__label">Lanzar un Race desde este intento</h3>
           <p className="nat__hint" data-testid="attempt-race-source">
             Lanza de {MIN_CANDIDATES} a {MAX_CANDIDATES} intentos <strong>nuevos y comparables</strong> a partir de <code className="mono">{attempt.id}</code> ({attempt.provider}). Este intento no se modifica.
           </p>
@@ -247,10 +248,11 @@ export function AttemptRace({ attempt, onOpenAttempt, active = true }) {
             </div>
           )}
           <div className="nat__actions">
-            <button type="submit" className="btn btn--primary btn--sm" disabled={!ready} data-testid="attempt-race-submit">{busy ? 'Lanzando…' : `Lanzar ${candidates.length} candidatos`}</button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={!ready && !busy} aria-busy={busy || undefined} data-testid="attempt-race-submit">{`Lanzar ${candidates.length} candidatos`}</button>
             <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => { setOpen(false); setError(null); }}>Cancelar</button>
           </div>
         </form>
+        </AdeModal>
       )}
     </section>
   );

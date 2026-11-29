@@ -6,7 +6,9 @@ import { useAppStore } from '../../store/appStore';
 import { useFileViewStore } from '../../store/fileViewStore';
 import { useWorkbenchStore } from '../../store/workbenchStore';
 import { SpinRing } from '../../components/Ring';
-import { IconChevronRight } from '../../components/Icons';
+import { Icono } from '@lixbon/icons';
+import { FileIcon } from '../../editor/FileIcon';
+import { ActionButton } from '../../components/ActionButton';
 
 const MAX_HITS = 2000;
 
@@ -106,33 +108,30 @@ export function SearchPanel() {
 
   return (
     <div className="searchpanel">
+      <div className="x-ph">
+        <span className="t">Buscar</span>
+        <button type="button" className={`x-ib ${showReplace ? 'on' : ''}`} onClick={() => setShowReplace((v) => !v)} aria-pressed={showReplace} title="Reemplazar" aria-label="Mostrar reemplazar">
+          <Icono nombre="editar" size={15} />
+        </button>
+      </div>
       <div className="searchpanel__form">
-        <div className="searchpanel__row">
-          <button className="ic" onClick={() => setShowReplace((v) => !v)} aria-label="Mostrar reemplazar">
-            <IconChevronRight size={14} className={`chev ${showReplace ? 'is-open' : ''}`} />
-          </button>
-          <div className="field field--strong">
-            <input
-              ref={inputRef}
-              className="mono"
-              value={query}
-              placeholder="Buscar"
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button className={`opt ${opts.caseSensitive ? 'is-on' : ''}`} onClick={() => toggle('caseSensitive')} title="Distinguir mayúsculas">Aa</button>
-            <button className={`opt ${opts.wholeWord ? 'is-on' : ''}`} onClick={() => toggle('wholeWord')} title="Palabra completa">ab</button>
-            <button className={`opt ${opts.isRegex ? 'is-on' : ''}`} onClick={() => toggle('isRegex')} title="Expresión regular">.*</button>
-          </div>
-        </div>
+        <label className="x-search searchpanel__field">
+          <Icono nombre="buscar" size={15} />
+          <input ref={inputRef} value={query} placeholder="Buscar en el proyecto" aria-label="Buscar en el proyecto" onChange={(e) => setQuery(e.target.value)} />
+          <button type="button" className={`opt ${opts.caseSensitive ? 'is-on' : ''}`} onClick={() => toggle('caseSensitive')} title="Distinguir mayúsculas" aria-pressed={opts.caseSensitive}>Aa</button>
+          <button type="button" className={`opt ${opts.wholeWord ? 'is-on' : ''}`} onClick={() => toggle('wholeWord')} title="Palabra completa" aria-pressed={opts.wholeWord}>ab</button>
+          <button type="button" className={`opt ${opts.isRegex ? 'is-on' : ''}`} onClick={() => toggle('isRegex')} title="Expresión regular" aria-pressed={opts.isRegex}>.*</button>
+        </label>
         {showReplace && (
-          <div className="searchpanel__row searchpanel__row--indent drop-in">
-            <div className="field">
-              <input className="mono" value={replace} placeholder="Reemplazar" onChange={(e) => setReplace(e.target.value)} />
-            </div>
-            <button className="lk" onClick={doReplace} disabled={!query.trim() || busy}>Todo</button>
+          <div className="searchpanel__replace">
+            <label className="x-search searchpanel__field">
+              <Icono nombre="editar" size={15} />
+              <input value={replace} placeholder="Reemplazar por" aria-label="Reemplazar por" onChange={(e) => setReplace(e.target.value)} />
+            </label>
+            <ActionButton className="x-btn x-sm" onClick={doReplace} disabled={!query.trim() || busy}>Reemplazar todo</ActionButton>
           </div>
         )}
-        <div className="searchpanel__summary">
+        <div className="searchpanel__summary" role="status">
           {busy && <SpinRing size={11} />}
           {error ? <span className="is-error">{error}</span>
             : note ? note
@@ -140,19 +139,20 @@ export function SearchPanel() {
         </div>
       </div>
 
-      <div className="searchpanel__results scroll">
+      <div className="x-pane-scroll searchpanel__results">
         {groups.map((g) => (
-          <div key={g.path} className="sgroup rise">
-            <button className="sgroup__head" onClick={() => setCollapsed((c) => ({ ...c, [g.path]: !c[g.path] }))}>
-              <IconChevronRight size={12} className={`chev ${collapsed[g.path] ? '' : 'is-open'}`} />
-              <span className="sgroup__name">{g.name}</span>
-              <span className="sgroup__dir">{g.rel.split(sep).slice(0, -1).join('/')}</span>
-              <span className="count">{g.hits.length}</span>
+          <div key={g.path} className="sgroup">
+            <button type="button" className="x-row sgroup__head" onClick={() => setCollapsed((c) => ({ ...c, [g.path]: !c[g.path] }))} aria-expanded={!collapsed[g.path]}>
+              <Icono nombre="abajo" size={13} className={`ico-giro ${collapsed[g.path] ? 'is-cerrado' : ''}`} />
+              <FileIcon name={g.name} size={18} />
+              <span className="x-tx sgroup__name">{g.name}</span>
+              <span className="x-tx sgroup__dir">{g.rel.split(sep).slice(0, -1).join('/')}</span>
+              <span className="x-r">{g.hits.length}</span>
             </button>
             {!collapsed[g.path] && g.hits.map((h, i) => (
-              <button key={i} className="shit mono" onClick={() => open(h.path, h.line, h.name)}>
+              <button key={i} type="button" className="x-row shit" onClick={() => open(h.path, h.line, h.name)}>
                 <span className="shit__ln">{h.line}</span>
-                <span className="shit__text"><Highlight text={h.text.trim()} query={query.trim()} opts={opts} /></span>
+                <span className="x-tx shit__text"><Highlight text={h.text.trim()} query={query.trim()} opts={opts} /></span>
               </button>
             ))}
           </div>

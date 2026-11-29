@@ -181,7 +181,7 @@ export function ProyectosView() {
               </div>
               <div className="tbloquei__cab">
                 <h2>Avance del ciclo</h2><span className="tfill" />
-                <span className="tleyenda"><span><i className="is-linea" style={{ background: 'var(--ink-50)' }} />Alcance</span><span><i className="is-linea" style={{ background: 'var(--accent)' }} />Cerradas</span></span>
+                <span className="tleyenda"><span><i className="is-linea" style={{ background: 'var(--ink-muted)' }} />Alcance</span><span><i className="is-linea" style={{ background: 'var(--accent)' }} />Cerradas</span></span>
               </div>
               <Grafica ciclo={ciclo} serie={serie} />
             </section>

@@ -117,6 +117,9 @@ export default {
   "oscuro": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g fill=\"none\" stroke=\"#FFFFFF\"><path fill=\"#FFFFFF\" d=\"M3 7.5A2.5 2.5 0 0 1 5.5 5h3.59a2 2 0 0 1 1.41.59L12 7h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z\"/></g></svg>",
   "claro": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g fill=\"none\" stroke=\"#000000\"><path fill=\"#000000\" d=\"M3 7.5A2.5 2.5 0 0 1 5.5 5h3.59a2 2 0 0 1 1.41.59L12 7h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z\"/></g></svg>"
  },
+ "carriles": {
+  "linea": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6h9\"/><circle cx=\"15\" cy=\"6\" r=\"2\"/><path d=\"M3 12h13\"/><circle cx=\"19\" cy=\"12\" r=\"2\"/><path d=\"M3 18h5\"/><circle cx=\"11\" cy=\"18\" r=\"2\"/></svg>"
+ },
  "cerrar": {
   "linea": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg>"
  },

@@ -14,7 +14,7 @@ async function makeXterm() {
     import('../../editor/TerminalPanel'), import('../../editor/xtermThemes'),
   ]);
   await document.fonts?.load(`12.5px ${FONT}`).catch(() => {});
-  const term = new Terminal({ theme: currentXtermTheme(), fontFamily: FONT, fontSize: 12.5, lineHeight: 1.2, cursorBlink: true, cursorStyle: 'bar', scrollback: 8000, allowProposedApi: true, customGlyphs: true });
+  const term = new Terminal({ theme: currentXtermTheme(), fontFamily: FONT, fontSize: 13, lineHeight: 1.2, cursorBlink: true, cursorStyle: 'bar', scrollback: 8000, allowProposedApi: true, customGlyphs: true });
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.loadAddon(new Unicode11Addon());

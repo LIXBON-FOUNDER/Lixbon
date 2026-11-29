@@ -261,11 +261,14 @@ export function AccountMenu({ compact = false }) {
     <div className="acctwrap" ref={rootRef}>
       {compact ? (
         <button
-          className={`acctavatar ${open ? 'is-open' : ''}`}
+          type="button"
+          className={`x-ib x-av-btn ${open ? 'on' : ''}`}
           onClick={() => { setOpen((v) => !v); setError(''); }}
           title={`${displayName} · Cuenta`}
+          aria-label="Cuenta"
+          aria-expanded={open}
         >
-          <Avatar user={user} serverUrl={serverUrl} size={30} />
+          <Avatar user={user} serverUrl={serverUrl} size={28} />
         </button>
       ) : (
         <button

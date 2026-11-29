@@ -1,10 +1,20 @@
-.f6-card { padding: 10px 12px; margin: 8px 0; border: 1px solid var(--border, #383838); border-radius: 8px; font-size: 12px; }
-.f6-card h4 { margin: 4px 0 8px; }
+/* f6.css — intento dueño del workspace en el IDE (aviso del Editor y panel del intento)
+   y los enlaces lixbon:// del ADE. */
+.f6-card { padding: 12px 14px; margin: 8px 0; border-radius: 10px; background: var(--surface-2); font-size: 15px; }
+.f6-card h4 { margin: 4px 0 8px; font: 600 15px var(--font-ui); }
 .f6-card label { display: block; margin: 8px 0; }
 .f6-card textarea { display: block; width: 100%; resize: vertical; }
 .f6-card select, .f6-card input:not([type="checkbox"]) { max-width: 100%; }
 .f6-card code { overflow-wrap: anywhere; }
-.f6-link { position: fixed; right: 16px; top: 60px; bottom: 38px; width: min(780px, calc(100vw - 32px)); z-index: 1100; padding: 16px; overflow: auto; background: var(--bg, #202020); color: var(--fg, #eee); border: 1px solid var(--border, #444); border-radius: 10px; box-shadow: 0 10px 40px #0008; }
-.f6-ide { padding: 6px 12px; border-bottom: 1px solid var(--border, #383838); font-size: 12px; }
-.f6-sidecar { width: min(440px, 38vw); overflow: auto; flex-shrink: 0; padding: 12px; }
-.f6-sidecar [hidden] { display: none !important; }
+.f6-link { position: fixed; right: 16px; top: 60px; bottom: 38px; width: min(780px, calc(100vw - 32px)); z-index: 1100; padding: 16px; overflow: auto; background: var(--pop); color: var(--ink); border-radius: 12px; box-shadow: var(--sombra-dialogo); }
+.x-f6 { margin: 8px 8px 0; align-items: flex-start; font-size: 15px; }
+.x-f6 .ic { margin-top: 2px; }
+.x-f6-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--ink-body); }
+.x-f6-t b { font-weight: 600; color: var(--ink); }
+.x-f6-m { color: var(--ink-muted); }
+.x-f6-own { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.x-f6-list { margin: 6px 0 0; padding-left: 18px; color: var(--ink-muted); }
+.f6-sidecar { width: min(400px, 38vw); flex-shrink: 0; margin-left: 8px; }
+.f6-sidecar-body { flex: 1; min-height: 0; overflow: auto; }
+.f6-sidecar[hidden], .f6-sidecar [hidden] { display: none; }
+.x-f6-head { gap: 8px; padding-top: 0; }

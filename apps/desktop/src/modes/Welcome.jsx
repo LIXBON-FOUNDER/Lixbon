@@ -100,7 +100,7 @@ export function Welcome({ onSkip }) {
           />
           <div className="welcome__boxrow">
             <span className="welcome__hint">Sin carpeta el agente solo conversa; ábrela para que edite archivos.</span>
-            <button className="chat-inputbar__send" onClick={start} disabled={!text.trim()} aria-label="Empezar"><IconArrowUp size={16} /></button>
+            <button type="button" className="x-send" onClick={start} disabled={!text.trim()} aria-label="Empezar"><IconArrowUp size={16} /></button>
           </div>
         </div>
 

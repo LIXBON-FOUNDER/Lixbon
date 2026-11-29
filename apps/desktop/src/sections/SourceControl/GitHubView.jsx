@@ -12,7 +12,7 @@ import { ghStatus, listPrs, viewPr, reviewComments, mergePr, checkState } from '
 import { Segmented } from '../../components/Segmented';
 import { SpinRing } from '../../components/Ring';
 import { LogoMark } from '../../components/Logo';
-import { IconExternal, IconCheck, IconX, IconPullRequest, IconRefresh, IconPlay } from '../../components/Icons';
+import { IconExternal, IconPullRequest, IconRefresh, IconPlay } from '../../components/Icons';
 import { StatusIcon, GhMarkdown, duration, taskProgress } from './ghShared';
 import { hace } from '../../team/lib/tiempo';
 
@@ -109,6 +109,7 @@ function PrDetail({ number, slug, onChanged, onOpenRun }) {
   const threads = comments.filter((c) => !c.replyTo);
 
   const merge = async () => {
+    if (merging) return;
     const { choice } = await showConfirm({
       title: `Fusionar #${pr.number}`,
       message: `${pr.headRefName} → ${pr.baseRefName} con ${method === 'squash' ? 'squash (un solo commit)' : method === 'rebase' ? 'rebase' : 'un commit de merge'}.`,
@@ -203,7 +204,7 @@ function PrDetail({ number, slug, onChanged, onOpenRun }) {
             <div className="ghcomment__acts">
               <button className="lk" onClick={() => openExternal(c.url)}>Responder</button>
               <button className="lk is-accent" onClick={() => askAgent(`Resuelve este comentario de revisión del PR #${pr.number} en ${c.path}${c.line ? `:${c.line}` : ''} (de ${c.author}):\n\n${c.body}`)}>
-                <LogoMark size={11} /> Resolver con el agente
+                <LogoMark size={14} /> Resolver con el agente
               </button>
             </div>
           </div>
@@ -211,9 +212,7 @@ function PrDetail({ number, slug, onChanged, onOpenRun }) {
 
         {st === 'open' || st === 'draft' ? (
           <div className="ghd__card ghmerge rise rise--3">
-            <span className={`ghmerge__icon ${pr.mergeable === 'CONFLICTING' || failing ? 'is-bad' : running ? 'is-wait' : 'is-ok'}`}>
-              {running ? <SpinRing size={14} /> : pr.mergeable === 'CONFLICTING' || failing ? <IconX size={14} /> : <IconCheck size={14} />}
-            </span>
+            <StatusIcon state={pr.mergeable === 'CONFLICTING' || failing ? 'fail' : running ? 'running' : 'ok'} size={20} />
             <div className="ghmerge__text">
               <span>
                 {pr.mergeable === 'CONFLICTING' ? 'Hay conflictos con la rama base'
@@ -223,9 +222,7 @@ function PrDetail({ number, slug, onChanged, onOpenRun }) {
               <span className="scm2__muted">{approvals} {approvals === 1 ? 'aprobación' : 'aprobaciones'}{pr.mergeable === 'MERGEABLE' ? ' · sin conflictos' : ''}</span>
             </div>
             <Segmented size="sm" width={64} value={method} onChange={setMethod} options={[{ value: 'squash', label: 'Squash' }, { value: 'merge', label: 'Merge' }, { value: 'rebase', label: 'Rebase' }]} />
-            <button className="btn btn--accent" onClick={merge} disabled={merging || pr.isDraft || pr.mergeable === 'CONFLICTING'}>
-              {merging && <SpinRing size={12} color="var(--on-accent)" />} Fusionar
-            </button>
+            <button className="btn btn--accent" onClick={merge} aria-busy={merging || undefined} disabled={!merging && (pr.isDraft || pr.mergeable === 'CONFLICTING')}>Fusionar</button>
           </div>
         ) : (
           <div className="ghd__card ghmerge">
@@ -261,7 +258,7 @@ function PrDetail({ number, slug, onChanged, onOpenRun }) {
         )}
         <div className="ghside__acts">
           <button className="btn btn--ghost" onClick={() => askAgent(`Revisa el pull request #${pr.number} (${pr.headRefName} → ${pr.baseRefName}): «${pr.title}». Mira el diff con \`git diff ${pr.baseRefName}...${pr.headRefName}\` y dime qué problemas, riesgos o mejoras ves antes de fusionarlo.`)}>
-            <LogoMark size={12} /> Revisar con el agente
+            <LogoMark size={14} /> Revisar con el agente
           </button>
           <button className="lk" onClick={() => openExternal(pr.url)}><IconExternal size={12} /> Abrir en GitHub</button>
           <button className="lk" onClick={load}><IconRefresh size={12} /> Actualizar</button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { describeCommandError, listShareCandidates, shareWorktree } from './attemptCommands';
 
 /**
@@ -19,13 +19,16 @@ function describe(candidate) {
   return `${title}${branch} · ${candidate.from_attempt_id}${busy}`;
 }
 
-export function AttemptShareWorktree({ attempt, onShared }) {
+export function AttemptShareWorktree({ attempt, onShared, expanded = false }) {
   const [candidates, setCandidates] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [source, setSource] = useState('');
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null);
   const [error, setError] = useState(null);
+  const eligible = Boolean(attempt && attempt.status === 'pending_approval' && !attempt.worktree);
+  // En un modal se abre ya desplegado: los candidatos se piden al montarlo.
+  useEffect(() => { if (expanded && eligible) load(); }, [expanded, eligible]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!attempt || attempt.status !== 'pending_approval' || attempt.worktree) return null;
 
   // Los candidatos se piden al abrir (no antes): es una consulta al Core que casi nadie necesita.
@@ -55,8 +58,7 @@ export function AttemptShareWorktree({ attempt, onShared }) {
   };
 
   return (
-    <details className="nat-share" data-testid="attempt-share" onToggle={(event) => { if (event.currentTarget.open && (candidates === null || loadError)) load(); }}>
-      <summary>Compartir el worktree de otro intento</summary>
+    <Wrap expanded={expanded} onOpen={() => { if (candidates === null || loadError) load(); }}>
       <div className="nat-share__body" role="group" aria-label="Compartir el worktree de otro intento">
         <p className="nat__hint">
           Este intento trabajará en la misma carpeta que el elegido (del mismo proyecto), en serie: nunca dos intentos vivos a la vez. No será dueño
@@ -75,7 +77,7 @@ export function AttemptShareWorktree({ attempt, onShared }) {
           <p className="ade-missing" data-testid="attempt-share-empty">No hay otro worktree activo en este proyecto que se pueda compartir.</p>
         ) : (
           <>
-            <label className="nat-share__label">
+            <label className="nat-share__label nat__field">
               Worktree a compartir
               <select
                 className="nat-share__input"
@@ -92,9 +94,9 @@ export function AttemptShareWorktree({ attempt, onShared }) {
                 ))}
               </select>
             </label>
-            <div className="nat__actions">
-              <button type="button" className="btn btn--ghost btn--sm" disabled={busy || !source} onClick={send} data-testid="attempt-share-send">
-                {busy ? 'Compartiendo…' : 'Compartir'}
+            <div className="nat__actions ade-act__foot">
+              <button type="button" className="x-btn x-pri" disabled={!busy && !source} aria-busy={busy || undefined} onClick={busy ? undefined : send} data-testid="attempt-share-send">
+                Compartir
               </button>
             </div>
           </>
@@ -108,6 +110,16 @@ export function AttemptShareWorktree({ attempt, onShared }) {
           </div>
         )}
       </div>
+    </Wrap>
+  );
+}
+
+function Wrap({ expanded, onOpen, children }) {
+  if (expanded) return <div className="nat-share nat-share--open" data-testid="attempt-share">{children}</div>;
+  return (
+    <details className="nat-share" data-testid="attempt-share" onToggle={(event) => { if (event.currentTarget.open) onOpen(); }}>
+      <summary>Compartir el worktree de otro intento</summary>
+      {children}
     </details>
   );
 }

@@ -5,6 +5,7 @@ import { useProviderCapabilities } from './useProviderCapabilities';
 import { canDo } from './capabilityModel';
 import { describeCommandError, newRequestId } from './attemptCommands';
 import { openAttemptWorkspace } from './f6Navigation';
+import { Icono } from '@lixbon/icons';
 
 export function AttemptOwnership({ attempt, active = true, onChanged }) {
   const state = useCoreQuery('attempt_return_preview', { attempt_id: attempt.id }, { enabled: active, pollMs: 3000 });
@@ -36,29 +37,41 @@ export function AttemptOwnership({ attempt, active = true, onChanged }) {
     finally { guard.current = false; setBusy(false); }
   };
   const changes = data?.human_changes;
-  return <section className="f6-card" aria-label="Control del intento">
-    <h4>Control del intento</h4>
-    <p role="status">{busy ? 'Esperando confirmación del Core…' : data ? (human ? 'Tú tienes el control de este Attempt.' : 'El agente tiene el control.') : 'No se pudo verificar quién tiene el control.'}</p>
-    {state.error && <p role="alert">{state.error}</p>}
-    {!confirm && <div className="nat__actions">
-      {canTake && <button className="btn btn--ghost btn--sm" onClick={() => setConfirm('take')}>Take Over…</button>}
-      {human && <button className="btn btn--ghost btn--sm" disabled={!data.can_return} title={data.blocker?.message} onClick={() => setConfirm('return')}>Return to Agent…</button>}
-      <button className="btn btn--ghost btn--sm" disabled={busy} onClick={async () => { try { await openAttemptWorkspace(attempt.id); } catch (e) { setError(describeCommandError(e).message); } }}>Abrir workspace en IDE</button>
+  const who = busy ? 'Esperando confirmación del Core…' : data ? (human ? 'Tú tienes el control de este Attempt.' : 'El agente tiene el control.') : 'No se pudo verificar quién tiene el control.';
+  const openIde = async () => { try { await openAttemptWorkspace(attempt.id); } catch (e) { setError(describeCommandError(e).message); } };
+  return <section className="f6-card own" aria-label="Control del intento">
+    <div className={`own__who ${data ? (human ? 'is-human' : 'is-agent') : 'is-unknown'}`}>
+      <span className="own__ic"><Icono nombre={data ? (human ? 'usuario' : 'agente') : 'alerta'} size={20} /></span>
+      <span className="own__t">
+        <small>Control del intento</small>
+        <b role="status">{who}</b>
+        <span>{data ? (human ? 'El agente está parado: lo que cambies en el worktree es tuyo hasta que se lo devuelvas.' : 'Escribe en el worktree. Si lo tomas, se para en un punto seguro y sigues tú en la misma carpeta.') : 'El Core no respondió; puedes abrir la carpeta igualmente.'}</span>
+      </span>
+    </div>
+    {state.error && <p className="ade-notice ade-notice--error" role="alert">{state.error}</p>}
+    {human && data.blocker && <p className="ade-notice ade-notice--warn">{data.blocker.message}</p>}
+    {!confirm && <div className="nat__actions ade-act__foot">
+      <button type="button" className="x-btn" disabled={busy} onClick={openIde}><Icono nombre="codigo" size={15} />Abrir en el editor</button>
+      {canTake && <button type="button" className="x-btn x-pri" onClick={() => setConfirm('take')}>Tomar el control</button>}
+      {human && <button type="button" className="x-btn x-pri" disabled={!data.can_return} title={data.blocker?.message} onClick={() => setConfirm('return')}>Devolver al agente</button>}
     </div>}
-    {human && data.blocker && <p>{data.blocker.message}</p>}
-    {confirm && <div>
-      {confirm === 'take' ? <p>Interrumpir al agente en una frontera segura y trabajar en el mismo Attempt y worktree.</p> : <>
-        <p>Reanudar la misma sesión con tus cambios actuales, sin descartarlos.</p>
-        {changes ? <div>
-          <p>Procedencia: {changes.provenance} · {changes.completeness}. Base {changes.base_commit ?? 'desconocida'} → {changes.head_commit ?? 'desconocida'}</p>
-          <p>Commits: {changes.commits?.total ?? 'desconocido'} · archivos: {changes.files?.total ?? 'desconocido'} · sin commit: {changes.uncommitted?.total ?? 'desconocido'}</p>
-          <ul>{changes.uncommitted?.items?.map((f) => <li key={f.path}>{f.status} {f.path}</li>)}</ul>
-          {changes.gaps?.length > 0 && <p role="alert">No se pudo comprobar: {changes.gaps.join(', ')}</p>}
-        </div> : <p role="alert">Cambios humanos no disponibles.</p>}
+    {confirm && <div className="own__confirm">
+      {confirm === 'take' ? <p className="nat__hint">El agente se interrumpe en un punto seguro y trabajas tú en el mismo intento y worktree.</p> : <>
+        <p className="nat__hint">El agente retoma la misma sesión con tus cambios, sin descartar nada.</p>
+        {changes ? <dl className="own__changes">
+          <div><dt>Base → cabeza</dt><dd className="mono">{changes.base_commit ?? '?'} → {changes.head_commit ?? '?'}</dd></div>
+          <div><dt>Commits</dt><dd>{changes.commits?.total ?? 'desconocido'}</dd></div>
+          <div><dt>Archivos</dt><dd>{changes.files?.total ?? 'desconocido'}</dd></div>
+          <div><dt>Sin commit</dt><dd>{changes.uncommitted?.total ?? 'desconocido'}</dd></div>
+          {changes.uncommitted?.items?.length > 0 && <ul className="own__files">{changes.uncommitted.items.map((f) => <li key={f.path}><span className="mono">{f.status}</span> {f.path}</li>)}</ul>}
+          {changes.gaps?.length > 0 && <p className="ade-notice ade-notice--warn" role="alert">No se pudo comprobar: {changes.gaps.join(', ')}</p>}
+        </dl> : <p className="ade-notice ade-notice--warn" role="alert">Tus cambios no están disponibles todavía.</p>}
       </>}
-      <button className="btn btn--primary btn--sm" disabled={busy || (confirm === 'take' ? !canTake : !human || !data?.can_return || !changes)} onClick={command}>{busy ? 'Esperando…' : 'Confirmar'}</button>
-      <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => setConfirm(null)}>Cancelar</button>
+      <div className="nat__actions ade-act__foot">
+        <button type="button" className="x-btn" disabled={busy} onClick={() => setConfirm(null)}>Cancelar</button>
+        <button type="button" className="x-btn x-pri" disabled={busy || (confirm === 'take' ? !canTake : !human || !data?.can_return || !changes)} onClick={command}>{busy ? 'Esperando…' : 'Confirmar'}</button>
+      </div>
     </div>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p className="ade-notice ade-notice--error" role="alert">{error}</p>}
   </section>;
 }

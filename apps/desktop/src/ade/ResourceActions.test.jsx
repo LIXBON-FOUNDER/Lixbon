@@ -180,7 +180,7 @@ describe('Acciones de recursos · vista', () => {
     fireEvent.click(byId('resact-clean'));
     fireEvent.click(byId('resact-confirm-yes'));
     await flush();
-    expect(byId('resact-error').textContent).toMatch(/cambios sin commit: confírmalo aparte/);
+    expect(byId('resact-error').textContent).toMatch(/cambios sin commit. Confírmalo aparte/);
     expect(screen.queryByTestId('resact-result')).toBeNull();
   });
 });

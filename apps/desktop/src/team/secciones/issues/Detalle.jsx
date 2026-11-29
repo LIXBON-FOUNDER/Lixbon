@@ -180,7 +180,7 @@ function Actividad({ issue, t }) {
             const m = t.gente[it.a.actor_id];
             return (
               <div key={`a${it.a.id}`} className="tact__linea">
-                <span className="tcuadro" style={{ background: it.a.campo === 'estado_id' ? t.estadosPorId[it.a.despues]?.color || 'var(--ink-35)' : 'var(--ink-35)' }} />
+                <span className="tcuadro" style={{ background: it.a.campo === 'estado_id' ? t.estadosPorId[it.a.despues]?.color || 'var(--ink-faint)' : 'var(--ink-faint)' }} />
                 <span><b className="tact__quien">{m ? nombreDe(m.usuario) : 'Lixbon'}</b> {frase(it.a, t)} · {haceRato(it.a.en)}</span>
               </div>
             );

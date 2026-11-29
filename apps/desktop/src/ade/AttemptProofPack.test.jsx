@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { AttemptDetail } from './AttemptDetail';
+import { AttemptHost as AttemptDetail } from './testFixtures/AttemptHost';
 import { validateProofPack } from './proofPackContract';
 import { resetOutstandingQueries } from './coreQueryPolicy';
 import { coreModelFromState } from './useCoreModel';

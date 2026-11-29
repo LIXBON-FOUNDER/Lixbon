@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COPY } from './adeLabels';
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AdeShell } from './AdeShell';
 import { queryAdeCore } from './coreQueries';
@@ -43,6 +42,7 @@ function core() {
     if (query === 'projects_overview') return { v: 1, filters: { archived: args.archived, machine: null }, total: PROJECTS.length, projects: PROJECTS, unassigned: {} };
     if (query === 'tasks_by_project') return { v: 1, project_id: args.projectId, filters: { status: 'active' }, limit: 50, tasks: TASKS[args.projectId] ?? [], has_more: false, next_cursor: null };
     if (query === 'task_detail') throw new Error('task_detail_unavailable: fixture');
+    if (query === 'core_model') return { core_model: 'legacy', compat: [], queries: [] };
     if (query === 'attention_list') {
       const items = args.targetKind ? ATTENTION.filter((item) => item.target_kind === args.targetKind && item.target_id === args.targetId) : ATTENTION;
       return { v: 1, items, next_cursor: null, has_more: false, limit: 100 };
@@ -54,19 +54,18 @@ function core() {
 const shell = (props = {}) => (
   <>
     <button type="button">Foco previo</button>
-    <AdeShell active leftOpen rightOpen drawerOpen={false} operationWorkspace={<div />} {...props} />
+    <AdeShell modeActive leftOpen rightOpen drawerOpen={false} {...props} />
   </>
 );
 const selection = () => useWorkbenchStore.getState().adeSelection;
 const input = () => screen.getByRole('combobox', { name: 'Buscar Projects, Tasks y Attention' });
-const attentionCalls = () => queryAdeCore.mock.calls.filter(([name, args]) => name === 'attention_list' && args.targetKind);
 
 async function openPalette(props) {
   render(shell(props));
   screen.getByRole('button', { name: 'Foco previo' }).focus();
   act(() => useWorkbenchStore.getState().setJumpPaletteOpen(true));
   await screen.findByRole('option', { name: /Repo Uno/ });
-  await waitFor(() => expect(within(screen.getByRole('group', { name: 'Tasks' })).getAllByRole('option')).toHaveLength(2));
+  await waitFor(() => expect(within(screen.getByRole('group', { name: 'Tareas' })).getAllByRole('option')).toHaveLength(2));
 }
 
 // La búsqueda por ID del Project también encuentra sus Tasks/Attention (el ID es metadato buscable): se elige por grupo.
@@ -97,72 +96,39 @@ describe('AdeShell · Jump Palette (LXO-102)', () => {
   it('selecciona el Project exacto, cierra y devuelve el foco', async () => {
     await openPalette();
     expect(document.activeElement).toBe(input());
-    await pick('Repo Dos', 'Projects');
+    await pick('Repo Dos', 'Proyectos');
 
-    expect(selection()).toEqual({ projectId: 'prj-2', taskId: null });
+    expect(selection()).toMatchObject({ projectId: 'prj-2', taskId: null });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useWorkbenchStore.getState().jumpPaletteOpen).toBe(false);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Foco previo' }));
   }, PALETTE_TEST_TIMEOUT);
 
-  it('selecciona el par exacto Project/Task aunque el Project no esté seleccionado, y vuelve a Workspace', async () => {
-    const onActivate = vi.fn();
-    await openPalette({ onActivate });
-    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Attention' })); });
-    await pick('Tarea Dos', 'Tasks');
-
-    expect(selection()).toEqual({ projectId: 'prj-2', taskId: 'task-2' });
-    expect(screen.getByRole('tab', { name: 'Workspace' }).getAttribute('aria-selected')).toBe('true');
-    expect(onActivate).toHaveBeenCalled();
-  }, PALETTE_TEST_TIMEOUT);
-
-  it('abre una Attention de Task por la subvista Attention con el filtro exacto (task + ID)', async () => {
+  it('selecciona el par exacto Proyecto/Tarea y vuelve a la pestaña Intento', async () => {
     await openPalette();
-    await pick('att-task', 'Attention');
+    fireEvent.click(await screen.findByTestId('work-attention'));
+    expect(screen.getByTestId('ade-viewbar')).toBeTruthy();
+    await pick('Tarea Dos', 'Tareas');
 
-    expect(screen.getByRole('tab', { name: 'Attention' }).getAttribute('aria-selected')).toBe('true');
-    await waitFor(() => expect(attentionCalls()).toContainEqual(['attention_list', expect.objectContaining({ targetKind: 'task', targetId: 'task-2' })]));
-    expect(screen.getByRole('group', { name: 'Filtro por target' }).textContent).toContain('Task task-2');
-    expect(selection()).toEqual({ projectId: null, taskId: null }); // no inventa una selección
+    expect(selection()).toMatchObject({ projectId: 'prj-2', taskId: 'task-2' });
+    expect(screen.queryByTestId('ade-viewbar')).toBeNull();
   }, PALETTE_TEST_TIMEOUT);
 
-  it.each([
-    ['run', 'att-run', 'run-7', 'onOpenRun'],
-    ['spawn_request', 'att-spawn', 'pend-3', 'onOpenSpawnRequest'],
-  ])('enruta Attention de %s por la ruta existente con el ID exacto', async (_kind, attentionId, targetId, prop) => {
-    const open = vi.fn(() => true);
-    await openPalette({ [prop]: open });
-    await pick(attentionId);
+  it('una Attention de Tarea abre esa tarea', async () => {
+    await openPalette();
+    await pick('att-task', 'Atención');
 
-    expect(open.mock.calls).toEqual([[targetId]]);
+    expect(selection()).toMatchObject({ projectId: 'prj-2', taskId: 'task-2' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(attentionCalls()).toHaveLength(0);
   }, PALETTE_TEST_TIMEOUT);
 
-  it('si la ruta de Run ya no existe, mantiene la paleta con un aviso y no cae a otro destino', async () => {
-    const onOpenRun = vi.fn(() => false);
-    await openPalette({ onOpenRun });
-    await pick('att-run', 'Attention');
+  it('un destino que el ADE no abre lo dice sin navegar a otro sitio', async () => {
+    await openPalette();
+    await pick('att-run', 'Atención');
 
-    expect(onOpenRun).toHaveBeenCalledWith('run-7');
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain('El Run run-7 ya no está disponible');
-    expect(selection()).toEqual({ projectId: null, taskId: null });
-  }, PALETTE_TEST_TIMEOUT);
-
-  it('anuncia un tipo de destino no soportado sin navegar a ningún otro sitio', async () => {
-    const onOpenRun = vi.fn(() => true);
-    const onOpenSpawnRequest = vi.fn(() => true);
-    await openPalette({ onOpenRun, onOpenSpawnRequest });
-    await pick('att-attempt', 'Attention');
-
-    // LXO-123: un destino attempt ya se resuelve; attempt-5 no es <task>-a<n> (o el modelo no es vNext): se rechaza con texto, sin navegar.
-    expect([COPY.navAttemptNeedsModel, COPY.navAttemptInvalid].some((t) => screen.getByRole('alert').textContent.includes(t))).toBe(true);
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(onOpenRun).not.toHaveBeenCalled();
-    expect(onOpenSpawnRequest).not.toHaveBeenCalled();
-    expect(screen.getByRole('tab', { name: 'Workspace' }).getAttribute('aria-selected')).toBe('true');
-    expect(attentionCalls()).toHaveLength(0);
+    expect(screen.getByRole('alert').textContent).toContain('Este destino no se abre en el ADE.');
+    expect(selection()).toMatchObject({ projectId: null, taskId: null });
   }, PALETTE_TEST_TIMEOUT);
 
   it('cede a Quick Open / la paleta de comandos del IDE en vez de apilarse', async () => {
@@ -179,7 +145,7 @@ describe('AdeShell · Jump Palette (LXO-102)', () => {
     fireEvent.keyDown(input(), { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(selection()).toEqual({ projectId: null, taskId: null });
+    expect(selection()).toMatchObject({ projectId: null, taskId: null });
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Foco previo' }));
   }, PALETTE_TEST_TIMEOUT);
 });

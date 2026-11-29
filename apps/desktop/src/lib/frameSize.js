@@ -16,15 +16,20 @@ export const sizeOf = (width) => SIZES.find(([, min]) => width >= min)[0];
 
 const inTauri = () => typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__;
 
-const measure = () => {
-  const scale = inTauri() ? readUiScale() : 1;
-  return sizeOf(window.innerWidth * scale);
-};
+const measureWidth = () => window.innerWidth * (inTauri() ? readUiScale() : 1);
+const measure = () => sizeOf(measureWidth());
+
+/** Por debajo de este ancho el Inspector del ADE sale como cajón (tableros 05 y 06, «Ancho»). */
+export const INSPECTOR_MIN_WIDTH = 1300;
 
 let current = 'xl';
+let width = 1400;
 const listeners = new Set();
+const widthListeners = new Set();
 
 const update = () => {
+  const w = measureWidth();
+  if (w !== width) { width = w; widthListeners.forEach((fn) => fn()); }
   const next = measure();
   if (next === current) return;
   current = next;
@@ -34,6 +39,7 @@ const update = () => {
 
 /** Llamar una vez al arrancar la ventana del IDE. */
 export function initFrameSize() {
+  width = measureWidth();
   current = measure();
   document.documentElement.dataset.size = current;
   window.addEventListener('resize', update);
@@ -49,3 +55,9 @@ export const useIsCompact = () => useFrameSize() === 'm';
 
 /** Igual que useIsCompact pero para código fuera de React (el store). */
 export const isCompact = () => current === 'm';
+
+const subscribeWidth = (fn) => { widthListeners.add(fn); return () => widthListeners.delete(fn); };
+
+/** ¿La ventana mide menos de `px`? (en píxeles de ventana, como los escalones). */
+export const useNarrowerThan = (px) => useSyncExternalStore(subscribeWidth, () => width < px);
+export const isNarrowerThan = (px) => width < px;

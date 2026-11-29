@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { describeCommandError, resumeAttempt } from './attemptCommands';
 import { useLatestAttempt } from './useLatestAttempt';
+import { ActionButton } from '../components/ActionButton';
 
 /** Se continúa un intento terminado de cualquier manera (también `done`: es un seguimiento). */
 export const RESUMABLE_ATTEMPT_STATUSES = Object.freeze(['done', 'failed', 'stopped', 'exited']);
@@ -68,7 +69,7 @@ export function AttemptResume({ attempt, onResumed }) {
             data-testid="attempt-resume-text"
           />
           <div className="nat__actions">
-            <button type="button" className="btn btn--primary btn--sm" disabled={busy || !message} onClick={send} data-testid="attempt-resume-send">{busy ? 'Pidiendo…' : 'Continuar'}</button>
+            <ActionButton className="btn btn--primary btn--sm" disabled={busy || !message} onClick={send} data-testid="attempt-resume-send">Continuar</ActionButton>
             <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => { setOpen(false); setError(null); }}>Cancelar</button>
           </div>
         </>

@@ -2,30 +2,38 @@
 // cabecera con la conversación actual e historial, y el chat debajo.
 import { useCallback, useRef, useState } from 'react';
 import { useChatStore } from '../store/chatStore';
-import { useWorkbenchStore } from '../store/workbenchStore';
 import { Popover } from '../components/Popover';
 import { ChatPanel } from './ChatPanel';
 import { HistoryList } from './HistoryList';
-import { LogoMark, TeamMark } from '../components/Logo';
-import { IconChevronDown, IconExpand, IconPlus, IconX } from '../components/Icons';
+import { LogoMark } from '../components/Logo';
+import { StatusIcon } from '../components/StatusIcon';
+import { IconHistory, IconNew } from '../components/Icons';
 
+/** El título de la conversación con su estado: la ola mientras trabaja, el escudo si te pide permiso. */
 export function AgentHeaderTitle() {
   const title = useChatStore((s) => s.conversationTitle);
   const streaming = useChatStore((s) => s.streaming);
   const waiting = useChatStore((s) => !!s.pendingApproval || !!s.pendingQuestion);
+  return (
+    <span className="t x-ph-title">
+      {waiting ? <StatusIcon status="permission" size={15} /> : streaming && <LogoMark size={18} working />}
+      <span className="x-ph-title-t">{title || 'Nueva conversación'}</span>
+    </span>
+  );
+}
+
+/** Historial de conversaciones en un menú, desde el icono del reloj. */
+function HistoryButton() {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
-
   return (
     <>
-      <button ref={ref} className="agenttitle" onClick={() => setOpen((v) => !v)}>
-        {streaming && !waiting ? <LogoMark size={13} motion="destello" /> : <span className={`dot ${waiting ? 'dot--accent dot--pulse' : streaming ? 'dot--accent' : ''}`} />}
-        <span className="agenttitle__text">{title || 'Nueva conversación'}</span>
-        <IconChevronDown size={12} className={`chev ${open ? 'is-flipped' : ''}`} />
+      <button ref={ref} type="button" className={`x-ib ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title="Conversaciones" aria-label="Conversaciones" aria-expanded={open}>
+        <IconHistory size={15} />
       </button>
-      <Popover anchorRef={ref} open={open} onClose={close} className="menu menu--history">
-        <div onClick={(e) => { if (e.target.closest('.recent__btn')) close(); }}>
+      <Popover anchorRef={ref} open={open} onClose={close} align="right" className="menu menu--history">
+        <div onClick={(e) => { if (e.target.closest('.x-hist-btn')) close(); }}>
           <HistoryList />
         </div>
       </Popover>
@@ -33,20 +41,16 @@ export function AgentHeaderTitle() {
   );
 }
 
-export function AgentPanel({ onClose }) {
+// Panel derecho del Editor y Diseño (tablero «IDE · Editor con agente»): título de la
+// conversación, historial y nueva; debajo el hilo y el compositor.
+export function AgentPanel() {
   const newConversation = useChatStore((s) => s.newConversation);
-  const setMode = useWorkbenchStore((s) => s.setMode);
-  const setRightView = useWorkbenchStore((s) => s.setRightView);
-
   return (
     <div className="agentpanel">
-      <div className="panelhead">
+      <div className="x-ph">
         <AgentHeaderTitle />
-        <div className="panelhead__fill" />
-        <button className="ic" onClick={() => setRightView('team')} title="Lixbon Team en este panel" aria-label="Lixbon Team"><TeamMark size={16} /></button>
-        <button className="ic" onClick={() => setMode('agent')} title="Agente a pantalla completa (Ctrl 1)"><IconExpand size={15} /></button>
-        <button className="ic" onClick={newConversation} title="Nueva conversación (Ctrl N)"><IconPlus size={16} /></button>
-        {onClose && <button className="ic" onClick={onClose} title="Cerrar panel (Ctrl Alt B)"><IconX size={15} /></button>}
+        <HistoryButton />
+        <button type="button" className="x-ib" onClick={newConversation} title="Nueva conversación (Ctrl N)" aria-label="Nueva conversación"><IconNew size={15} /></button>
       </div>
       <ChatPanel />
     </div>

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { AttemptDetail } from './AttemptDetail';
+import { AttemptHost as AttemptDetail } from './testFixtures/AttemptHost';
 import { validateAttemptLineage } from './forkContract';
 import { resetOutstandingQueries } from './coreQueryPolicy';
 import { coreModelFromState } from './useCoreModel';
@@ -206,7 +206,7 @@ describe('Bifurcar un intento (LXO-153)', () => {
     await openForm();
     fireEvent.click(byId('attempt-fork-submit'));
     await flush();
-    expect(byId('attempt-fork-error').textContent).toMatch(/Ese proveedor no puede arrancar un intento ahora mismo/);
+    expect(byId('attempt-fork-error').textContent).toMatch(/Ese proveedor no puede empezar un intento ahora/);
     expect(byId('attempt-fork-error').textContent).toMatch(/provider_start_unavailable/);
     expect(screen.queryByTestId('attempt-fork-outcome')).toBeNull();
 
@@ -257,7 +257,7 @@ describe('Procedencia de un intento (LXO-153)', () => {
     mountCore({ lineage: FORKED });
     mount();
     await flush();
-    expect(byId('attempt-lineage-origin').textContent).toMatch(/Bifurcado del intento t2-a2 · con un paquete de contexto · otro proveedor · paquete sha256:/);
+    expect(byId('attempt-lineage-origin').textContent).toMatch(/Bifurcado del intento B · con un paquete de contexto · otro proveedor$/);
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(byId('attempt-lineage-origin-open'));
     expect(open).toHaveBeenCalledWith({ taskId: 't2', attemptId: 't2-a2' });
@@ -269,8 +269,8 @@ describe('Procedencia de un intento (LXO-153)', () => {
     await flush();
     const forks = byId('attempt-lineage-forks');
     expect([...forks.querySelectorAll('li')].map((li) => li.dataset.fork)).toEqual(['t9-a1', 't10-a1']);
-    expect(forks.textContent).toMatch(/t9-a1 · fake-completo · solo con el encargo/);
-    expect(forks.textContent).toMatch(/t10-a1 · otro · m · con un paquete de contexto/);
+    expect(forks.textContent).toMatch(/fake-completo · solo con el encargo/);
+    expect(forks.textContent).toMatch(/otro · m · con un paquete de contexto/);
     fireEvent.click(forks.querySelector('li[data-fork="t10-a1"] button'));
     expect(open).toHaveBeenCalledWith({ taskId: 't10', attemptId: 't10-a1' });
   });

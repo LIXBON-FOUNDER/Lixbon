@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { RightDock } from './RightDock';
 
 const frame = vi.hoisted(() => ({ compact: true }));
-vi.mock('../lib/frameSize', () => ({ useIsCompact: () => frame.compact }));
+vi.mock('../lib/frameSize', () => ({ useIsCompact: () => frame.compact, useNarrowerThan: () => false }));
 beforeEach(() => { frame.compact = true; });
 afterEach(cleanup);
 

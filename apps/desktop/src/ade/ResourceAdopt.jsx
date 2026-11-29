@@ -120,7 +120,7 @@ export function ResourceAdopt({ projectId, path, onChanged }) {
             <div className="nat__form" data-testid="resadopt-confirm">
               <p className="nat__hint">Vas a adoptar la rama <strong className="mono">{view.branch}</strong> como el intento 1 de <strong>{chosenTask.title}</strong>. Adoptar no toca git ni la carpeta; solo queda registrado en Lixbon. Pero desde ese momento es una tarea de Lixbon: si luego la liberas (<span className="mono">release</span>), Lixbon quitará esta carpeta, con sus archivos ignorados, y borrará la rama solo si ya está fusionada. Cerrar la ejecución no la toca.</p>
               <div className="nat__actions">
-                <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={run} data-testid="resadopt-confirm-yes">{busy ? 'Adoptando…' : 'Confirmar adopción'}</button>
+                <button type="button" className="btn btn--primary btn--sm" onClick={run} aria-busy={busy || undefined} data-testid="resadopt-confirm-yes">Confirmar adopción</button>
                 <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => { setConfirming(false); setError(null); }}>Cancelar</button>
               </div>
             </div>

@@ -5,6 +5,9 @@ import { useProviderCapabilities } from './useProviderCapabilities';
 import { ATTEMPT_PROFILES, describeCommandError, newRequestId } from './attemptCommands';
 import { ContextPackageResult } from './ContextPreview';
 import { openInAde } from './f6Navigation';
+import { ActionButton } from '../components/ActionButton';
+import { Icono } from '@lixbon/icons';
+import { agentName, attemptLetter } from './adeView';
 
 /** Both flows use a Core-verified package and an explicit recipient. Success never changes focus. */
 export function AttemptTransfer({ attempt, task, projectId, source: incomingSource, active = true }) {
@@ -59,29 +62,54 @@ export function AttemptTransfer({ attempt, task, projectId, source: incomingSour
     finally { guard.current = false; setBusy(false); }
   };
   if (!project) return null;
-  return <section className="f6-card" aria-label="Delegar y transferir contexto">
-    {!kind ? <div className="nat__actions">
-      <button className="btn btn--ghost btn--sm" onClick={() => start('delegate')}>Delegate…</button>
-      {final && <button className="btn btn--ghost btn--sm" onClick={() => start('handoff')}>Agent Handoff…</button>}
-    </div> : result ? <div role="status">
-      <p>{kind === 'handoff' ? 'Handoff registrado. Consulta el nuevo Attempt para seguir su lanzamiento.' : 'Delegación creada, pendiente de aprobación.'} {result.attempt_id}</p>
-      <button className="lk" onClick={() => openInAde({ project_id: project, task_id: result.task_id, attempt_id: result.attempt_id })}>Abrir Attempt nuevo</button>
-      <button className="lk" onClick={() => setKind(null)}>Cerrar</button>
-    </div> : <form onSubmit={send}>
-      <h4>{kind === 'handoff' ? 'Agent Handoff' : 'Delegate'}</h4>
-      <p>FROM: {attempt ? `${attempt.task_id} / ${attempt.id} · ${attempt.provider} · ${attempt.status}` : task?.id ?? project}</p>
-      {source?.file && <p>Origen: {source.file}:{source.line ?? 1}{source.end_line ? `–${source.end_line}` : ''} · revisión {source.revision}</p>}
-      {kind === 'delegate' && (attempt || task) && <label><input type="checkbox" checked={newTask} disabled={busy} onChange={(e) => { setNewTask(e.target.checked); touch(); }} /> Crear una Task nueva desde este origen</label>}
-      <p>{kind === 'handoff' ? 'Continúa la misma Task en un Attempt nuevo. Se conserva el perfil; Core determina el worktree local. No se transfiere la sesión del proveedor.' : 'Crea una Task y Attempt nuevos, sujetos a aprobación. Core determina el worktree local.'}</p>
-      <label>TO · Proveedor <select aria-label="Proveedor receptor" value={provider} disabled={busy} onChange={(e) => { setProvider(e.target.value); touch(); }}><option value="">Elige un proveedor</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
-      <label>Modelo opcional <input value={model} maxLength={200} disabled={busy} onChange={(e) => { setModel(e.target.value); touch(); }} /></label>
-      {kind === 'delegate' && <label>Perfil <select value={profile} disabled={busy} onChange={(e) => { setProfile(e.target.value); touch(); }}>{ATTEMPT_PROFILES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}
-      <label>Encargo <textarea value={instruction} rows={3} maxLength={12000} disabled={busy} onChange={(e) => { setInstruction(e.target.value); touch(); }} /></label>
-      {attempt && <><button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={build}>Construir y verificar ContextPackage</button>
-        {pkg && <ContextPackageResult response={pkg} />}</>}
-      <label><input type="checkbox" checked={reviewed} disabled={busy || (attempt && !pkg)} onChange={(e) => setReviewed(e.target.checked)} /> Revisé el origen, el receptor y {attempt ? 'el contexto y sus omisiones' : task ? 'la Task de origen' : 'el rango de código'}; confirmo esta transferencia</label>
-      <div className="nat__actions"><button className="btn btn--primary btn--sm" disabled={!ready}>{busy ? 'Procesando…' : 'Confirmar transferencia'}</button><button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => setKind(null)}>Cancelar</button></div>
+  const from = attempt ? `${agentName(attempt.provider)} · intento ${attemptLetter(attempt.n ?? 1)}` : task?.title ?? task?.id ?? project;
+  return <section className="f6-card xfer" aria-label="Delegar y transferir contexto">
+    {!kind ? <div className="xfer__pick" role="group" aria-label="Cómo pasarlo">
+      <button type="button" className="xfer__opt" onClick={() => start('delegate')}>
+        <span className="xfer__opt-ic"><Icono nombre="bifurcar" size={18} /></span>
+        <span className="xfer__opt-t"><b>Delegar en otro agente</b><span>Crea una tarea nueva con el contexto de este intento. Empieza cuando la apruebes.</span></span>
+        <Icono nombre="siguiente" size={16} />
+      </button>
+      <button type="button" className="xfer__opt" disabled={!final} onClick={() => start('handoff')}>
+        <span className="xfer__opt-ic"><Icono nombre="enviar" size={18} /></span>
+        <span className="xfer__opt-t"><b>Pasar el relevo</b><span>{final ? 'Otro agente sigue esta misma tarea en un intento nuevo.' : 'Disponible cuando este intento termine.'}</span></span>
+        <Icono nombre="siguiente" size={16} />
+      </button>
+    </div> : result ? <div className="xfer__done" role="status">
+      <span className="xfer__opt-ic"><Icono nombre="hecho" size={18} /></span>
+      <div className="xfer__opt-t">
+        <b>{kind === 'handoff' ? 'Relevo registrado' : 'Delegación creada'}</b>
+        <span>{kind === 'handoff' ? 'El intento nuevo arrancará en cuanto el Core lo lance.' : 'El intento nuevo espera tu aprobación.'} <span className="mono">{result.attempt_id}</span></span>
+      </div>
+      <div className="nat__actions">
+        <button type="button" className="x-btn x-sm" onClick={() => setKind(null)}>Volver</button>
+        <button type="button" className="x-btn x-pri x-sm" onClick={() => openInAde({ project_id: project, task_id: result.task_id, attempt_id: result.attempt_id })}>Abrir el intento nuevo</button>
+      </div>
+    </div> : <form className="nat__form" onSubmit={send}>
+      <div className="xfer__route">
+        <span><small>De</small><b>{from}</b></span>
+        <Icono nombre="avanzar" size={16} />
+        <span><small>A</small><b>{provider ? agentName(provider) : 'Elige un agente'}</b></span>
+      </div>
+      {source?.file && <p className="nat__hint">Código de origen: <span className="mono">{source.file}:{source.line ?? 1}{source.end_line ? `–${source.end_line}` : ''}</span> · revisión <span className="mono">{source.revision}</span></p>}
+      <div className="nat__row">
+        <label className="nat__field">Agente<select aria-label="Proveedor receptor" value={provider} disabled={busy} onChange={(e) => { setProvider(e.target.value); touch(); }}><option value="">Elige un agente</option>{providers.map((p) => <option key={p.id} value={p.id}>{agentName(p.id)}</option>)}</select></label>
+        <label className="nat__field">Modelo<input type="text" value={model} maxLength={200} placeholder="El de siempre" disabled={busy} onChange={(e) => { setModel(e.target.value); touch(); }} /></label>
+      </div>
+      {kind === 'delegate' && <label className="nat__field">Perfil<select value={profile} disabled={busy} onChange={(e) => { setProfile(e.target.value); touch(); }}>{ATTEMPT_PROFILES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}
+      <label className="nat__field">{kind === 'handoff' ? 'Instrucción (opcional)' : 'Qué tiene que hacer'}<textarea aria-label="Encargo" value={instruction} rows={3} maxLength={12000} placeholder={kind === 'handoff' ? 'Sigue desde donde lo dejó…' : 'Describe el encargo…'} disabled={busy} onChange={(e) => { setInstruction(e.target.value); touch(); }} /></label>
+      {kind === 'delegate' && (attempt || task) && <label className="xfer__check"><input type="checkbox" checked={newTask} disabled={busy} onChange={(e) => { setNewTask(e.target.checked); touch(); }} /><span>Crear una tarea nueva para esto</span></label>}
+      {attempt && <div className="xfer__ctx">
+        <div className="xfer__ctx-h"><span><b>Contexto</b><small>Lo que sabe este intento, verificado por el Core</small></span>
+          <ActionButton className="x-btn x-sm" disabled={busy} onClick={build}>{pkg ? 'Volver a preparar' : 'Preparar el contexto'}</ActionButton></div>
+        {pkg && <ContextPackageResult response={pkg} />}
+      </div>}
+      <label className="xfer__check"><input type="checkbox" checked={reviewed} disabled={busy || (attempt && !pkg)} onChange={(e) => setReviewed(e.target.checked)} /><span>Revisé el origen, el agente y {attempt ? 'el contexto con lo que omite' : task ? 'la tarea de origen' : 'el código de origen'}</span></label>
+      <div className="nat__actions ade-act__foot">
+        <button type="button" className="x-btn" disabled={busy} onClick={() => setKind(null)}>Atrás</button>
+        <button className="x-btn x-pri" disabled={!ready && !busy} aria-busy={busy || undefined}>{kind === 'handoff' ? 'Pasar el relevo' : 'Delegar'}</button>
+      </div>
     </form>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p className="ade-notice ade-notice--error" role="alert">{error}</p>}
   </section>;
 }

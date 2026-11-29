@@ -5,15 +5,18 @@ import { useWorkbenchStore } from '../store/workbenchStore';
 import { useAppStore } from '../store/appStore';
 import { useFileViewStore } from '../store/fileViewStore';
 import { detectRoutes } from '../lib/routes';
-import { usePreviewBridge, Layers, InspectorPanel } from './DesignInspector';
+import { usePreviewBridge, Layers, InspectorPanel, CodePanel } from './DesignInspector';
 import { Panel } from '../layout/Panel';
 import { Gutter } from '../layout/Gutter';
 import { Collapse } from '../layout/Collapse';
 import { RightDock } from '../layout/RightDock';
 import { AgentPanel } from '../chat/AgentPanel';
-import { Segmented } from '../components/Segmented';
+import { SideViews } from '../layout/SideViews';
+import { Popover } from '../components/Popover';
+import { LogoMark } from '../components/Logo';
+import { Icono } from '@lixbon/icons';
 import { openExternal } from '../lib/tauri';
-import { IconRotate, IconRefresh, IconExternal, IconFileCode, IconCursor } from '../components/Icons';
+import { IconRotate, IconRefresh, IconExternal, IconFileCode } from '../components/Icons';
 
 export const DEVICES = [
   { id: 'iphone-se', group: 'mobile', name: 'iPhone SE', w: 375, h: 667 },
@@ -49,8 +52,12 @@ function Viewport({ url, src, frameRef, device, landscape, zoom, reloadKey }) {
     const el = stageRef.current;
     if (!el) return undefined;
     const compute = () => {
+      // Margen alrededor del dispositivo, más el relleno del lienzo (la barra flotante va arriba).
       const pad = 48;
-      setFitScale(Math.min(1, (el.clientWidth - pad) / w, (el.clientHeight - pad) / h));
+      const cs = getComputedStyle(el);
+      const innerW = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const innerH = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      setFitScale(Math.min(1, (innerW - pad) / w, (innerH - pad) / h));
     };
     compute();
     const ro = new ResizeObserver(compute);
@@ -98,31 +105,36 @@ function Screens({ url, onGo }) {
   };
   return (
     <>
-      <div className="fieldlabel">Pantallas{routes?.length ? ` · ${routes.length}` : ''}</div>
-      <div className="screens">
-        {routes === null && <span className="skeleton screens__skeleton" />}
-        {routes?.length === 0 && <span className="screens__empty">No se detectaron rutas (Next, SvelteKit, Astro o React Router).</span>}
-        {routes?.map((r) => {
-          const dynamic = /\[|:/.test(r.route);
-          return (
-            <div key={r.route} className={`screens__row ${current === r.route ? 'is-active' : ''}`}>
-              <button className="screens__go" onClick={() => onGo(r.route)} title={dynamic ? 'Ruta dinámica: completa el parámetro en la URL' : r.route}>
-                <span className={`mono ${dynamic ? 'screens__dyn' : ''}`}>{r.route}</span>
-              </button>
-              <button className="ic screens__file" onClick={() => openFile(r)} title="Abrir el archivo"><IconFileCode size={12} /></button>
-            </div>
-          );
-        })}
-      </div>
+      <div className="x-lbl"><span>Pantallas</span>{routes?.length ? <span>{routes.length}</span> : null}</div>
+      {routes === null && <p className="x-dock-note">Buscando las rutas…</p>}
+      {routes?.length === 0 && <p className="x-dock-note">No se detectaron rutas (Next, SvelteKit, Astro o React Router).</p>}
+      {routes?.map((r) => {
+        const dynamic = /\[|:/.test(r.route);
+        return (
+          <div key={r.route} className={`x-row screens__row ${current === r.route ? 'on' : ''}`}>
+            <button type="button" className="x-tx screens__go" onClick={() => onGo(r.route)} title={dynamic ? 'Ruta dinámica: completa el parámetro en la URL' : r.route}>{r.route}</button>
+            <button type="button" className="x-ib screens__file" onClick={() => openFile(r)} title="Abrir el archivo" aria-label={`Abrir el archivo de ${r.route}`}><IconFileCode size={14} /></button>
+          </div>
+        );
+      })}
     </>
   );
 }
 
+const GROUPS = [
+  { id: 'mobile', label: 'Móvil', icon: 'movil' },
+  { id: 'tablet', label: 'Tableta', icon: 'tableta' },
+  { id: 'desktop', label: 'Escritorio', icon: 'sistema' },
+];
+
 export function DesignMode() {
   const { design, setDesign, sizes } = useWorkbenchStore();
   const panels = useWorkbenchStore((st) => st.modePanels.design);
+  const designSide = useWorkbenchStore((st) => st.modeSide.design);
   const [draft, setDraft] = useState(design.url);
   const [reloadKey, setReloadKey] = useState(0);
+  const [deviceMenu, setDeviceMenu] = useState(false);
+  const deviceRef = useRef(null);
   const device = DEVICES.find((d) => d.id === design.device) || DEVICES[1];
   const w = design.landscape ? device.h : device.w;
   const h = design.landscape ? device.w : device.h;
@@ -133,7 +145,7 @@ export function DesignMode() {
   const [inspecting, setInspecting] = useState(false);
   const [rightTab, setRightTab] = useState('agent');
   useEffect(() => { bridge.post({ type: 'inspect', on: inspecting }); }, [inspecting, bridge.ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (bridge.selected) setRightTab('inspector'); }, [bridge.selected]);
+  useEffect(() => { if (bridge.selected) setRightTab('style'); }, [bridge.selected]);
   const viewContext = `${design.url} a ${w}×${h} (${device.name}, breakpoint ${breakpointOf(w)})`;
 
   const commitUrl = () => {
@@ -153,105 +165,101 @@ export function DesignMode() {
   return (
     <div className="wb wb--design">
       <Collapse open={panels.left} size={sizes.inspector + GAP}>
-        <Panel id="devices" className="devices">
-          <div className="panelhead"><span className="panelhead__title">Vista previa</span></div>
-          <div className="devices__body scroll">
-            <label className="fieldlabel">
-              URL
-              <div className="field field--strong">
-                <input
-                  className="mono"
-                  value={draft}
-                  placeholder="localhost:3000"
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') commitUrl(); }}
-                  onBlur={commitUrl}
-                />
-              </div>
-            </label>
-            <div className="devices__ports">
-              {[3000, 5173, 4321, 8080].map((p) => (
-                <button key={p} className="chip" onClick={() => { setDesign({ url: `http://localhost:${p}` }); setReloadKey((k) => k + 1); }}>:{p}</button>
-              ))}
-            </div>
-
+        <Panel id="devices" className="dz-left">
+          <SideViews view={designSide} />
+          {designSide === 'layers' && <div className="x-ph"><span className="t">Capas</span></div>}
+          {designSide === 'layers' && <div className="x-pane-scroll">
+            <Layers bridge={bridge} />
             <Screens
-            url={design.url}
-            onGo={(route) => {
-              let origin = 'http://localhost:3000';
-              try { origin = new URL(design.url).origin; } catch { /* se queda el puerto por defecto */ }
-              setDesign({ url: origin + route });
-              setReloadKey((k) => k + 1);
-            }}
-          />
-
-          <Layers bridge={bridge} />
-
-          <div className="fieldlabel">Dispositivo</div>
-            <div className="devices__list">
-              {DEVICES.map((d) => (
-                <button
-                  key={d.id}
-                  className={`devrow ${d.id === device.id ? 'is-active' : ''}`}
-                  onClick={() => setDesign({ device: d.id })}
-                >
-                  <span>{d.name}</span>
-                  <span className="mono devrow__dims">{d.w} × {d.h}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="fieldlabel">Breakpoints</div>
-            <div className="bps mono">
-              {BREAKPOINTS.map(([n, px]) => (
-                <div key={n} className={`bps__row ${w >= px ? 'is-on' : ''}`}><span>{n}</span><span>≥ {px}</span></div>
-              ))}
-            </div>
-          </div>
+              url={design.url}
+              onGo={(route) => {
+                let origin = 'http://localhost:3000';
+                try { origin = new URL(design.url).origin; } catch { /* se queda el puerto por defecto */ }
+                setDesign({ url: origin + route });
+                setReloadKey((k) => k + 1);
+              }}
+            />
+          </div>}
         </Panel>
         <Gutter sizeKey="inspector" />
       </Collapse>
 
-      <Panel id="canvas" className="wb__grow canvas">
-        <div className="canvas__bar">
-          <Segmented
-            value={device.group}
-            onChange={(g) => setDesign({ device: GROUP_DEFAULT[g] })}
-            width={88}
-            options={[{ value: 'mobile', label: 'Móvil' }, { value: 'tablet', label: 'Tablet' }, { value: 'desktop', label: 'Escritorio' }]}
-          />
-          <span className="mono canvas__dims">{device.name} · {w} × {h} · {breakpointOf(w)}</span>
-          <button className="ic" onClick={() => setDesign({ landscape: !design.landscape })} title="Rotar"><IconRotate size={15} /></button>
+      <Panel id="canvas" className="wb__grow dz-canvas">
+        <div className="c-tool dz-tool" role="toolbar" aria-label="Vista previa">
           <button
-            className={`ic ${inspecting ? 'is-on' : ''}`}
+            type="button"
+            className={`c-ib ${inspecting ? 'is-on' : ''}`}
             onClick={() => setInspecting((v) => !v)}
             disabled={!bridge.proxied}
-            title={bridge.proxied ? 'Inspeccionar elementos' : 'Inspeccionar: necesita un servidor local en la app de escritorio'}
+            aria-pressed={inspecting}
+            title={bridge.proxied ? 'Elegir un elemento' : 'Elegir un elemento: necesita un servidor local en la app de escritorio'}
           >
-            <IconCursor size={15} />
+            <Icono nombre="cursor" size={17} />
           </button>
-          <div className="panelhead__fill" />
-          <button className="lk canvas__ask" onClick={() => askAgent(bridge.selected)}>Pedir cambios al agente</button>
-          <button className="ic" onClick={() => setReloadKey((k) => k + 1)} title="Recargar"><IconRefresh size={15} /></button>
-          <button className="ic" onClick={() => design.url && openExternal(design.url)} title="Abrir en el navegador"><IconExternal size={15} /></button>
+          <span className="c-sep" />
+          {GROUPS.map((g) => (
+            <button key={g.id} type="button" className={`c-ib ${device.group === g.id ? 'is-on' : ''}`} onClick={() => setDesign({ device: GROUP_DEFAULT[g.id] })} aria-pressed={device.group === g.id} title={g.label}>
+              <Icono nombre={g.icon} size={17} />
+            </button>
+          ))}
+          <button ref={deviceRef} type="button" className="dz-dims" onClick={() => setDeviceMenu((v) => !v)} aria-haspopup="menu" aria-expanded={deviceMenu} title="Elegir el dispositivo">
+            {device.name} · {w} × {h}
+          </button>
+          <Popover anchorRef={deviceRef} open={deviceMenu} onClose={() => setDeviceMenu(false)} className="c-menu">
+            <div className="c-menu-b" role="menu">
+              {DEVICES.map((d) => (
+                <button key={d.id} type="button" role="menuitemradio" aria-checked={d.id === device.id} className={`c-mi ${d.id === device.id ? 'on' : ''}`} onClick={() => { setDesign({ device: d.id }); setDeviceMenu(false); }}>
+                  {d.name}<span className="k">{d.w} × {d.h}</span>
+                </button>
+              ))}
+            </div>
+            <div className="c-menu-l">Breakpoint · {breakpointOf(w)}</div>
+          </Popover>
+          <button type="button" className="c-ib" onClick={() => setDesign({ landscape: !design.landscape })} title="Girar"><IconRotate size={16} /></button>
+          <span className="c-sep" />
+          <input
+            className="dz-url"
+            value={draft}
+            placeholder="localhost:3000"
+            aria-label="URL de la vista previa"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') commitUrl(); }}
+            onBlur={commitUrl}
+          />
+          <button type="button" className="c-ib" onClick={() => setReloadKey((k) => k + 1)} title="Recargar"><IconRefresh size={16} /></button>
+          <button type="button" className="c-ib" onClick={() => design.url && openExternal(design.url)} title="Abrir en el navegador"><IconExternal size={16} /></button>
+          <span className="c-sep" />
           <button
-            className="lk mono canvas__zoom"
+            type="button"
+            className="dz-zoom"
             onClick={() => setDesign({ zoom: ZOOMS[(ZOOMS.indexOf(design.zoom) + 1) % ZOOMS.length] })}
             title="Zoom"
           >
-            {design.zoom === 'fit' ? 'Ajustar' : `${Math.round(design.zoom * 100)}%`}
+            {design.zoom === 'fit' ? 'Ajustar' : `${Math.round(design.zoom * 100)} %`}
           </button>
         </div>
         <Viewport url={design.url} src={bridge.src} frameRef={bridge.frameRef} device={device} landscape={design.landscape} zoom={design.zoom} reloadKey={reloadKey} />
       </Panel>
 
-      <RightDock open={panels.right} className="designright">
-        <div className="designright__tabs">
-          <Segmented size="sm" width={84} value={rightTab} onChange={setRightTab} options={[{ value: 'inspector', label: 'Inspector' }, { value: 'agent', label: 'Agente' }]} />
+      <RightDock open={panels.right} id="design-right" sizeKey="designRight" className="x-insp dz-right">
+        <div className="x-tabs dz-tabs" role="tablist" aria-label="Panel de diseño">
+          {[['style', 'Estilo'], ['code', 'Código'], ['agent', 'Agente']].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={rightTab === id} className={`x-tab ${rightTab === id ? 'on' : ''}`} onClick={() => setRightTab(id)}>{label}</button>
+          ))}
         </div>
-        {rightTab === 'inspector'
-          ? <InspectorPanel bridge={bridge} context={viewContext} onAsk={() => askAgent(bridge.selected)} />
-          : <AgentPanel />}
+        {rightTab === 'agent' && <AgentPanel />}
+        {rightTab !== 'agent' && (
+          <>
+            <div className="dz-right-body">
+              {rightTab === 'style' ? <InspectorPanel bridge={bridge} context={viewContext} /> : <CodePanel bridge={bridge} />}
+            </div>
+            <div className="dz-ask">
+              <button type="button" className="x-btn x-pri" onClick={() => askAgent(bridge.selected)}>
+                <LogoMark size={14} />{bridge.selected ? 'Pedir cambios sobre este elemento' : 'Pedir cambios al agente'}
+              </button>
+            </div>
+          </>
+        )}
       </RightDock>
     </div>
   );

@@ -145,13 +145,13 @@ export class McpClient {
 
 // ── Edición de la configuración ────────────────────────────────────────
 
-async function readConfigText(scope, root) {
+export async function readConfigText(scope, root) {
   if (scope === 'usuario') return (await mcpUserConfig()) || '';
   const sep = root.includes('\\') ? '\\' : '/';
   try { return await readFileContent(`${root}${sep}.lixbon${sep}mcp.json`); } catch { return ''; }
 }
 
-async function writeConfigText(scope, root, text) {
+export async function writeConfigText(scope, root, text) {
   if (scope === 'usuario') return mcpSaveUserConfig(text);
   const sep = root.includes('\\') ? '\\' : '/';
   await createNewEntry(root, '.lixbon', true).catch(() => {}); // ya existe: no pasa nada

@@ -6,7 +6,7 @@ export const PRIORIDADES = [
   { valor: 3, nombre: 'Alta', rombos: 3, color: 'var(--ink-body)' },
   { valor: 2, nombre: 'Media', rombos: 2, color: 'var(--ink-body)' },
   { valor: 1, nombre: 'Baja', rombos: 1, color: 'var(--ink-body)' },
-  { valor: 0, nombre: 'Sin prioridad', rombos: 0, color: 'var(--ink-35)' },
+  { valor: 0, nombre: 'Sin prioridad', rombos: 0, color: 'var(--ink-faint)' },
 ];
 export const prioridadDe = (valor) => PRIORIDADES.find((p) => p.valor === valor) || PRIORIDADES[4];
 
@@ -46,8 +46,8 @@ export const nombreEstimacion = (escala, n) => {
 export const COLORES = ['#C6D66E', '#8EC5FF', '#E8C872', '#C3B4FF', '#86D694', '#F08C7C', '#B5B5AF', '#85857F'];
 
 export const ESTADOS_INICIATIVA = {
-  planificado: { nombre: 'Planificado', color: 'var(--ink-soft)' },
-  en_camino: { nombre: 'En camino', color: 'var(--good)' },
+  planificado: { nombre: 'Planificado', color: 'var(--ink-muted)' },
+  en_camino: { nombre: 'En camino', color: 'var(--ok)' },
   en_riesgo: { nombre: 'En riesgo', color: 'var(--warn)' },
   hecho: { nombre: 'Hecho', color: 'var(--accent)' },
 };

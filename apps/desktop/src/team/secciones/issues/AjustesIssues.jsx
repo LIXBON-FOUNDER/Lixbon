@@ -76,7 +76,7 @@ function Estados({ t, lider, avisar }) {
                 if (!nuevo.nombre.trim()) return;
                 if (!(await hacer(() => api.crearEstado(t.proyectoId, { nombre: nuevo.nombre.trim(), tipo: nuevo.tipo })))) setNuevo(null);
               }}>
-                <Casilla estado={{ tipo: nuevo.tipo, color: 'var(--ink-50)' }} size={16} />
+                <Casilla estado={{ tipo: nuevo.tipo, color: 'var(--ink-muted)' }} size={16} />
                 <input autoFocus className="tlistaaj__nombre" value={nuevo.nombre} placeholder="Nombre del estado" aria-label="Nombre del estado nuevo"
                   onChange={(ev) => setNuevo({ ...nuevo, nombre: ev.target.value })} onBlur={() => { if (!nuevo.nombre.trim()) setNuevo(null); }} />
                 {g.tipos.length > 1 && (

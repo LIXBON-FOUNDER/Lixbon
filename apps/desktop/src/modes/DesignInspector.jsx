@@ -6,8 +6,8 @@ import { useAppStore } from '../store/appStore';
 import { useFileViewStore } from '../store/fileViewStore';
 import { useWorkbenchStore } from '../store/workbenchStore';
 import { SpinRing } from '../components/Ring';
-import { LogoMark } from '../components/Logo';
-import { IconChevronRight, IconFileCode } from '../components/Icons';
+import { Icono } from '@lixbon/icons';
+import { IconFileCode } from '../components/Icons';
 
 const isLocalHttp = (url) => /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(url || '');
 
@@ -56,11 +56,12 @@ function Node({ node, depth, selectedPath, onPick, openSet, toggle }) {
   const active = selectedPath === key;
   return (
     <>
-      <div className={`layer ${active ? 'is-active' : ''}`} style={{ paddingLeft: 6 + depth * 12 }}>
+      <div className={`x-row layer ${active ? 'on' : ''}`} style={{ paddingLeft: 12 + depth * 21 }}>
         {node.children.length > 0
-          ? <button className={`layer__chev ${open ? 'is-open' : ''}`} onClick={() => toggle(key)}><IconChevronRight size={10} /></button>
+          ? <button type="button" className="layer__chev" aria-label={open ? 'Plegar' : 'Desplegar'} onClick={() => toggle(key)}><Icono nombre="abajo" size={13} className={`ico-giro ${open ? '' : 'is-cerrado'}`} /></button>
           : <span className="layer__chev" />}
-        <button className={`layer__name ${node.component ? 'is-comp' : ''}`} onClick={() => onPick(node.path)}>{node.name}</button>
+        <Icono nombre={node.component ? 'cuadricula' : node.children.length ? 'panel' : 'lista'} size={15} className="layer__ico" />
+        <button type="button" className={`x-tx layer__name ${node.component ? 'is-comp' : ''}`} onClick={() => onPick(node.path)}>{node.name}</button>
       </div>
       {open && node.children.map((c) => (
         <Node key={c.path.join('.')} node={c} depth={depth + 1} selectedPath={selectedPath} onPick={onPick} openSet={openSet} toggle={toggle} />
@@ -74,16 +75,13 @@ export function Layers({ bridge }) {
   const toggle = (k) => setOpenSet((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const { tree, selected, proxied, ready, post } = bridge;
   return (
-    <>
-      <div className="fieldlabel">Capas</div>
-      <div className="layers">
-        {!proxied && <span className="screens__empty">Disponible con un servidor local (http://localhost) en la app de escritorio.</span>}
-        {proxied && !ready && <span className="screens__empty">Esperando a la página…</span>}
-        {proxied && ready && tree && tree.children.map((c) => (
-          <Node key={c.path.join('.')} node={c} depth={0} selectedPath={selected?.path?.join('.')} onPick={(path) => post({ type: 'select', path })} openSet={openSet} toggle={toggle} />
-        ))}
-      </div>
-    </>
+    <div className="layers">
+      {!proxied && <p className="x-dock-note">Las capas aparecen con un servidor local (http://localhost) en la app de escritorio.</p>}
+      {proxied && !ready && <p className="x-dock-note">Esperando a la página…</p>}
+      {proxied && ready && tree && tree.children.map((c) => (
+        <Node key={c.path.join('.')} node={c} depth={0} selectedPath={selected?.path?.join('.')} onPick={(path) => post({ type: 'select', path })} openSet={openSet} toggle={toggle} />
+      ))}
+    </div>
   );
 }
 
@@ -109,73 +107,79 @@ async function openSource(info) {
 
 const px = (v) => (v || '').replace(/px/g, '').replace(/\s+/g, ' ').trim();
 
-export function InspectorPanel({ bridge, context, onAsk }) {
+/** Una celda de valor del tablero: etiqueta corta y su valor. */
+const Cell = ({ k, children }) => <span className="c-in insp__cell"><em>{k}</em>{children}</span>;
+
+/** Pestaña «Estilo»: tamaño, espaciado, relleno y texto del elemento elegido en la vista previa. */
+export function InspectorPanel({ bridge, context }) {
   const { selected, proxied, ready } = bridge;
-  const [finding, setFinding] = useState(false);
-  const [notFound, setNotFound] = useState(false);
-
-  useEffect(() => setNotFound(false), [selected]);
-
   if (!proxied) {
-    return <div className="insp__empty">El inspector necesita la app de escritorio y un servidor de desarrollo local (http://localhost:…).</div>;
+    return <p className="x-dock-note insp__empty">El inspector necesita la app de escritorio y un servidor de desarrollo local (http://localhost:…).</p>;
   }
   if (!selected) {
-    return <div className="insp__empty">{ready ? 'Activa el cursor de inspección en la barra de la vista previa y haz clic en un elemento.' : <SpinRing size={14} />}</div>;
+    return <p className="x-dock-note insp__empty">{ready ? 'Activa el cursor de la barra flotante y haz clic en un elemento.' : <SpinRing size={14} />}</p>;
   }
   const s = selected.style;
+  return (
+    <div className="insp">
+      <div className="x-sec insp__head">
+        <b className="insp__name">{selected.name}</b>
+        <span className="ds-cap insp__tag">&lt;{selected.tag}&gt;{selected.classes.length ? ` .${selected.classes.slice(0, 3).join(' .')}` : ''}</span>
+      </div>
+      <div className="x-sec">
+        <h4>Tamaño</h4>
+        <div className="insp__grid"><Cell k="An">{selected.rect.w}</Cell><Cell k="Al">{selected.rect.h}</Cell></div>
+      </div>
+      <div className="x-sec">
+        <h4>Relleno y radio</h4>
+        <div className="insp__grid"><Cell k="Rell.">{px(s.padding)}</Cell><Cell k="Radio">{px(s.radius)}</Cell></div>
+        <div className="insp__grid"><Cell k="Marg.">{px(s.margin)}</Cell><Cell k="Gap">{s.gap === 'normal' ? '—' : px(s.gap)}</Cell></div>
+      </div>
+      <div className="x-sec">
+        <h4>Color</h4>
+        <span className="c-in insp__cell"><span className="insp__swatch" style={{ background: s.background }} /><span className="insp__mono">{s.background}</span></span>
+        <span className="c-in insp__cell"><span className="insp__swatch" style={{ background: s.color }} /><span className="insp__mono">{s.color}</span></span>
+      </div>
+      <div className="x-sec">
+        <h4>Texto</h4>
+        <span className="ade-p">{s.fontFamily} · {px(s.fontSize)} · {s.fontWeight}</span>
+        {selected.text && <span className="ds-cap">«{selected.text}»</span>}
+      </div>
+      <div className="x-sec"><h4>Vista</h4><span className="ds-cap">{context}</span></div>
+    </div>
+  );
+}
+
+/** Pestaña «Código»: dónde se define el elemento y su ruta en el árbol. */
+export function CodePanel({ bridge }) {
+  const { selected } = bridge;
+  const [finding, setFinding] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  useEffect(() => setNotFound(false), [selected]);
+  if (!selected) return <p className="x-dock-note insp__empty">Elige un elemento para ver de dónde sale.</p>;
   const find = async () => {
     setFinding(true);
     const ok = await openSource(selected);
     setFinding(false);
     setNotFound(!ok);
   };
-
   return (
-    <div className="insp scroll">
-      <div className="insp__head">
-        <span className="insp__name">{selected.name}</span>
-        <span className="mono insp__tag">&lt;{selected.tag}&gt;{selected.classes.length ? ` .${selected.classes.slice(0, 3).join(' .')}` : ''}</span>
+    <div className="insp">
+      <div className="x-sec">
+        <h4>Componente</h4>
+        <span className="ade-p">{selected.component || selected.name}</span>
+        {selected.source && <span className="insp__mono">{selected.source.file.split(/[\\/]/).pop()}:{selected.source.line}</span>}
         {(selected.component || selected.source) && (
-          <button className="lk insp__src" onClick={find} disabled={finding}>
-            {finding ? <SpinRing size={11} /> : <IconFileCode size={12} />}
-            {selected.source ? `${selected.source.file.split(/[\\/]/).pop()}:${selected.source.line}` : 'Ir al código'}
+          <button type="button" className="x-btn x-sm ade-self-start" onClick={find} disabled={finding}>
+            {finding ? <SpinRing size={12} /> : <IconFileCode size={15} />}Abrir en el Editor
           </button>
         )}
-        {notFound && <span className="insp__muted">No encontré dónde se define {selected.component}.</span>}
+        {notFound && <span className="ds-cap">No encontré dónde se define {selected.component}.</span>}
       </div>
-
-      <section className="insp__sec">
-        <span className="insp__label">Tamaño</span>
-        <div className="insp__grid">
-          <span className="insp__kv"><em>W</em>{selected.rect.w}</span>
-          <span className="insp__kv"><em>H</em>{selected.rect.h}</span>
-        </div>
-      </section>
-      <section className="insp__sec">
-        <span className="insp__label">Espaciado</span>
-        <div className="insp__grid">
-          <span className="insp__kv"><em>P</em>{px(s.padding)}</span>
-          <span className="insp__kv"><em>M</em>{px(s.margin)}</span>
-          <span className="insp__kv"><em>Gap</em>{s.gap === 'normal' ? '—' : px(s.gap)}</span>
-          <span className="insp__kv"><em>Display</em>{s.display}{s.display.includes('flex') ? ` · ${s.flexDirection}` : ''}</span>
-        </div>
-      </section>
-      <section className="insp__sec">
-        <span className="insp__label">Relleno</span>
-        <div className="insp__fill"><span className="insp__swatch" style={{ background: s.background }} /><span className="mono">{s.background}</span></div>
-        <span className="insp__kv"><em>Radio</em>{px(s.radius)}</span>
-      </section>
-      <section className="insp__sec">
-        <span className="insp__label">Texto</span>
-        <div className="insp__fill"><span className="insp__swatch" style={{ background: s.color }} /><span className="mono">{s.color}</span></div>
-        <span className="insp__kv"><em>Fuente</em>{s.fontFamily} · {px(s.fontSize)} · {s.fontWeight}</span>
-        {selected.text && <p className="insp__text">«{selected.text}»</p>}
-      </section>
-      <section className="insp__sec">
-        <span className="insp__label">Vista</span>
-        <span className="insp__muted">{context}</span>
-      </section>
-      <button className="btn btn--primary insp__ask" onClick={onAsk}><LogoMark size={12} /> Pedir cambios sobre este elemento</button>
+      <div className="x-sec">
+        <h4>Etiqueta y clases</h4>
+        <span className="insp__mono">&lt;{selected.tag}&gt;{selected.classes.length ? ` .${selected.classes.join(' .')}` : ''}</span>
+      </div>
     </div>
   );
 }

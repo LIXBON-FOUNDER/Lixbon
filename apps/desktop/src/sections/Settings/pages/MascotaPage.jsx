@@ -4,7 +4,7 @@
 import { Segmented } from '../../../components/Segmented';
 import { Switch } from '../../../components/Switch';
 import { Select } from '../../../components/Select';
-import { IconMascota } from '../../../components/Icons';
+
 import { SpriteMascota } from '../../../components/Mascota';
 import { fijarMascota, useMascota } from '../../../lib/mascota';
 import { PageHead, SectionHead } from '../SettingsParts';
@@ -48,7 +48,7 @@ export function MascotaPage() {
 
   return (
     <div className="spage">
-      <PageHead icon={IconMascota} title="Mascota" sub="Gael y Leya te acompañan mientras trabaja el agente. Solo afecta al IDE (la web tiene sus propios ajustes) y se guarda en tu cuenta." />
+      <PageHead title="Mascota" sub="Gael y Leya te acompañan mientras trabaja el agente" />
 
       <section className="ssec rise rise--1">
         <div className="ssec ssec--card ssec--rows">
@@ -59,7 +59,7 @@ export function MascotaPage() {
             </span>
             <div className="srow__text">
               <span className="srow__label">Mostrar la mascota</span>
-              <span className="srow__hint">En el chat del agente, en la pista de progreso y en los avisos fuera de la app.</span>
+              <span className="srow__hint">En el chat, en el progreso y en los avisos.</span>
             </div>
             <Switch checked={m.activa} onChange={set('activa')} label="Mostrar la mascota" />
           </div>
@@ -93,14 +93,14 @@ export function MascotaPage() {
       <section className={`ssec rise rise--3 ${off ? 'is-apagada' : ''}`}>
         <SectionHead label="Mientras el agente trabaja" />
         <div className="ssec ssec--card ssec--rows">
-          <Fila label="Animación" hint="«Según la tarea» teclea en respuestas cortas y se sube al kart cuando el agente encadena pasos.">
+          <Fila label="Animación" hint="«Según tarea» teclea en lo corto y conduce en lo largo.">
             <Segmented size="sm" width={92} value={m.trabajo} onChange={set('trabajo')}
               options={[{ value: 'escribir', label: 'Escribir' }, { value: 'conducir', label: 'Conducir' }, { value: 'auto', label: 'Según tarea' }]} />
           </Fila>
-          <Fila label="Preguntar al terminar" hint="Propone el siguiente paso («¿Continuar con la siguiente fase?»); pulsar una respuesta se la manda al agente.">
+          <Fila label="Preguntar al terminar" hint="Te propone el siguiente paso al acabar.">
             <Switch checked={m.preguntar} onChange={set('preguntar')} label="Preguntar al terminar" disabled={off} />
           </Fila>
-          <Fila label="Dormirse con inactividad" hint="Se echa una siesta si no pasa nada. Despierta al mover el ratón o escribir.">
+          <Fila label="Dormirse con inactividad" hint="Se duerme si no pasa nada. Despierta al mover el ratón.">
             <span className="mascota-fila__controles">
               {m.dormir && <Select value={m.dormir_min} onChange={set('dormir_min')} options={minutos([1, 2, 5, 10, 15, 30])} disabled={off} className="mascota-minutos" />}
               <Switch checked={m.dormir} onChange={set('dormir')} label="Dormirse con inactividad" disabled={off} />
@@ -110,7 +110,7 @@ export function MascotaPage() {
       </section>
 
       <section className={`ssec rise rise--4 ${off ? 'is-apagada' : ''}`}>
-        <SectionHead label="Equipo del orquestador" hint="Con /orquestar, Gael y Leya se ponen el casco y coordinan. Cada agente hijo sale con el color de su rol; elige su forma." />
+        <SectionHead label="Equipo del orquestador" hint="Con /orquestar, cada agente sale con el color de su rol. Elige su forma." />
         <div className="ssec ssec--card ssec--rows">
           {ROLES.map((r) => (
             <Fila key={r.value} label={r.label} hint={r.color}>
@@ -135,25 +135,25 @@ export function MascotaPage() {
               </span>
             </Fila>
           ))}
-          <Fila label="Sin rol" hint="Tareas que el coordinador lanza sin un rol conocido: siempre robot gris.">
+          <Fila label="Sin rol" hint="Siempre robot gris.">
             <span className="mascota-formas"><span className="mascota-formas__op is-fija"><SpriteMascota personaje="robot-general" tam={48} quieta /><span>Robot</span></span></span>
           </Fila>
         </div>
       </section>
 
       <section className={`ssec rise rise--5 ${off ? 'is-apagada' : ''}`}>
-        <SectionHead label="Fuera de la app" hint="Cuando el agente termina o pide permiso y estás en otra ventana." />
+        <SectionHead label="Fuera de la app" hint="Si el agente termina o te necesita mientras estás en otra ventana." />
         <div className="ssec ssec--card ssec--rows">
-          <Fila label="Aviso flotante" hint="La mascota aparece sobre las demás apps, en la esquina de la pantalla.">
+          <Fila label="Aviso flotante" hint="Aparece en una esquina, sobre las demás apps.">
             <Switch checked={m.flotante} onChange={set('flotante')} label="Aviso flotante" disabled={off} />
           </Fila>
-          <Fila label="Látigo si no vuelves" hint="«Tlabaja, hay que tlabaja», si sigues fuera pasado este tiempo.">
+          <Fila label="Látigo si no vuelves" hint="«Tlabaja, hay que tlabaja», si tardas en volver.">
             <span className="mascota-fila__controles">
               {m.latigo && <Select value={m.latigo_min} onChange={set('latigo_min')} options={minutos([1, 2, 3, 5, 10])} disabled={off || !m.flotante} up className="mascota-minutos" />}
               <Switch checked={m.latigo} onChange={set('latigo')} label="Látigo si no vuelves" disabled={off || !m.flotante} />
             </span>
           </Fila>
-          <Fila label="Reducir movimiento" hint="Sprites quietos. También se respeta la preferencia del sistema.">
+          <Fila label="Reducir movimiento" hint="Sin animaciones. También sigue el ajuste del sistema.">
             <Switch checked={m.reducir} onChange={set('reducir')} label="Reducir movimiento" disabled={off} />
           </Fila>
         </div>

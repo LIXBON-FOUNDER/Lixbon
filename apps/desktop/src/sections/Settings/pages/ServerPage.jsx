@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAppStore } from '../../../store/appStore';
 import { useVersion } from '../../../hooks/useVersion';
 import { SpinRing } from '../../../components/Ring';
-import { IconServer } from '../../../components/Icons';
+
 import { PageHead, SectionHead } from '../SettingsParts';
 
 function normalizeUrl(raw) {
@@ -58,10 +58,10 @@ export function ServerPage() {
 
   return (
     <div className="spage">
-      <PageHead icon={IconServer} title="Conexión y versión" sub="A qué servidor de lixbon se conecta el IDE y qué versión tienes." />
+      <PageHead title="Conexión y versión" sub="Servidor de Lixbon y versión instalada" />
 
       <section className="ssec rise rise--1">
-        <SectionHead label="Servidor" hint="URL del gateway de lixbon. Solo cámbiala si usas un túnel o un despliegue propio." />
+        <SectionHead label="Servidor" hint="Cámbiala solo si usas un túnel o un servidor propio." />
         <div className="ssec ssec--card">
           <div className="srv__row">
             <div className="field field--strong srv__url">
@@ -90,7 +90,7 @@ export function ServerPage() {
             <div className="srow__text">
               <span className="srow__label">Versión instalada</span>
               <span className={`srow__hint ${updateInfo ? 'is-ok' : ''}`}>
-                {updateInfo ? `Hay una versión nueva: v${updateInfo.latest_version}.` : checkResult || 'Lixbon busca actualizaciones solo cada pocos minutos.'}
+                {updateInfo ? `Hay una versión nueva: v${updateInfo.latest_version}.` : checkResult || 'Lixbon las busca cada pocos minutos.'}
               </span>
             </div>
             <div className="ssec__actions">

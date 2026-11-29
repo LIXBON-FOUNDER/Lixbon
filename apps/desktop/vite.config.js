@@ -8,6 +8,9 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(async () => ({
   plugins: [react()],
 
+  // Fuentes e iconos viven en shared/ (enlazados con file:): una sola copia de React.
+  resolve: { dedupe: ["react", "react-dom"] },
+
   // Ver src/test/setup.js: los topes por defecto no aguantan la suite entera en paralelo.
   test: {
     setupFiles: ["./src/test/setup.js"],
@@ -36,6 +39,8 @@ export default defineConfig(async () => ({
     port: 1420,
     strictPort: true,
     host: host || false,
+    // shared/ (fuentes e iconos de la marca) está fuera de la app: permiso para servirla.
+    fs: { allow: [".", "../../shared"] },
     hmr: host
       ? {
           protocol: "ws",

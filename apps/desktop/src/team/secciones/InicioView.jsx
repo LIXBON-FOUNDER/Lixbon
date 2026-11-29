@@ -100,13 +100,13 @@ export function InicioView() {
               <div className="tbloquei__cab"><h2>Ciclo {t.cicloHoy.numero}</h2><span className="tdim">{quedan === 0 ? 'cierra hoy' : `cierra en ${quedan} ${quedan === 1 ? 'día' : 'días'}`}</span></div>
               <div className="tciclomini__num"><b>{av.cerradas}</b><span>de {av.total} issues cerradas</span></div>
               <div className="tpila" aria-hidden="true">
-                <span style={{ width: `${tramo('hecho') + tramo('cancelado')}%`, background: 'var(--good)' }} />
+                <span style={{ width: `${tramo('hecho') + tramo('cancelado')}%`, background: 'var(--ok)' }} />
                 <span style={{ width: `${tramo('revision')}%`, background: 'var(--warn)' }} />
                 <span style={{ width: `${tramo('en_curso')}%`, background: 'var(--info)' }} />
                 <span style={{ width: `${tramo('pendiente') + tramo('backlog')}%`, background: 'var(--surface-6)' }} />
               </div>
               <div className="tleyenda">
-                <span><i style={{ background: 'var(--good)' }} />Hecho {(av.porTipo.hecho || 0) + (av.porTipo.cancelado || 0)}</span>
+                <span><i style={{ background: 'var(--ok)' }} />Hecho {(av.porTipo.hecho || 0) + (av.porTipo.cancelado || 0)}</span>
                 <span><i style={{ background: 'var(--warn)' }} />Revisión {av.porTipo.revision || 0}</span>
                 <span><i style={{ background: 'var(--info)' }} />En curso {av.porTipo.en_curso || 0}</span>
                 <span><i style={{ background: 'var(--surface-6)' }} />Por hacer {(av.porTipo.pendiente || 0) + (av.porTipo.backlog || 0)}</span>

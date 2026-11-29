@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { approveAttempt, describeCommandError, rejectAttempt } from './attemptCommands';
+import { ActionButton } from '../components/ActionButton';
 
 /**
  * LXO-141 · La decisión de la persona sobre la aprobación inicial de un Attempt `pending_approval`. Solo aparece en ese estado.
@@ -45,8 +46,8 @@ export function AttemptApproval({ attemptId, onDecided }) {
         <p role="status" data-testid="attempt-approval-outcome">{outcome}</p>
       ) : (
         <div className="nat__actions">
-          <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => decide(approveAttempt)} data-testid="attempt-approve">Aprobar</button>
-          <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => decide(rejectAttempt)} data-testid="attempt-reject">Rechazar</button>
+          <ActionButton className="btn btn--primary btn--sm" disabled={busy} onClick={() => decide(approveAttempt)} data-testid="attempt-approve">Aprobar</ActionButton>
+          <ActionButton className="btn btn--ghost btn--sm" disabled={busy} onClick={() => decide(rejectAttempt)} data-testid="attempt-reject">Rechazar</ActionButton>
         </div>
       )}
       {error && (
