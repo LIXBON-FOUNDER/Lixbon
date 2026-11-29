@@ -109,6 +109,7 @@ describe('A2 · detener el intento en marcha', () => {
     const calls = mountCore({ status: 'running' });
     render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreModel={V1} />);
     await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Acciones y detalles' }));
     fireEvent.click(screen.getByTestId('attempt-stop-open'));
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.getByTestId('attempt-stop-open')).toBeTruthy();

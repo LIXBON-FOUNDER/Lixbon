@@ -88,6 +88,7 @@ describe('Continuar la sesión de un intento', () => {
     const calls = mountCore();
     mount();
     await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Acciones y detalles' }));
     await open();
     expect(screen.getByTestId('attempt-resume').textContent).toMatch(/misma sesión del proveedor.*mismo worktree.*mismos permisos/);
     expect(screen.getByTestId('attempt-resume-send').disabled).toBe(true);

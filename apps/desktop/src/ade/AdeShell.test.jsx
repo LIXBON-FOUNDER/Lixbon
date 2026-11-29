@@ -125,7 +125,7 @@ const deferred = () => {
   return { promise, resolve };
 };
 const attentionRows = () => within(screen.getByRole('list', { name: 'Attention activa' })).getAllByRole('listitem');
-const openAttentionTab = () => fireEvent.click(screen.getByRole('tab', { name: 'Attention' }));
+const openAttentionTab = () => fireEvent.click(screen.getByRole('tab', { name: 'Atención' }));
 
 const operation = <div data-testid="operation-canvas"><span data-testid="pty-sentinel" /></div>;
 const shell = (props = {}) => (
@@ -157,12 +157,12 @@ describe('AdeShell · revisión solicitada desde Mobile (LXO-49)', () => {
   it('sale de Activity y abre el Workspace del Project, Task y Attempt exactos', async () => {
     core(detailOf());
     render(shell());
-    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
-    expect(screen.getByRole('tab', { name: 'Activity' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Actividad' }));
+    expect(screen.getByRole('tab', { name: 'Actividad' }).getAttribute('aria-selected')).toBe('true');
     const target = { projectId: PROJECT.id, taskId: ITEM.id, attemptId: `${ITEM.id}-a2` };
     await act(async () => window.dispatchEvent(new CustomEvent('lixbon-mobile-review-open', { detail: target })));
     expect(useWorkbenchStore.getState().adeSelection).toMatchObject(target);
-    expect(screen.getByRole('tab', { name: 'Workspace' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Intento' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('operation-canvas')).toBeTruthy();
   });
 });
@@ -212,7 +212,9 @@ describe('AdeShell · navegación con listas grandes (LXO-95)', () => {
     const operationRegion = screen.getByRole('region', { name: 'Navegación de Operación' });
     expect(within(operationRegion).getByRole('button', { name: 'Aprobar spawn pendiente' })).toBeTruthy();
     expect(within(operationRegion).getByRole('button', { name: 'Run anterior' })).toBeTruthy();
-    expect(projectsRegion.parentElement).toBe(operationRegion.parentElement);
+    const operationScroll = operationRegion.closest('details.ade__nav-operation-scroll');
+    expect(operationScroll).toBeTruthy();
+    expect(projectsRegion.parentElement).toBe(operationScroll.parentElement);
     expect(projectsRegion.tabIndex).toBe(0);
     expect(operationRegion.tabIndex).toBe(0);
 
@@ -223,7 +225,7 @@ describe('AdeShell · navegación con listas grandes (LXO-95)', () => {
     expect(navigationContentStyle.minHeight).toBe('0px');
     expect(navigationContentStyle.maxHeight).toBe('100%');
     expect(navigationContentStyle.overflow).toBe('hidden');
-    for (const region of [projectsRegion, operationRegion]) {
+    for (const region of [projectsRegion, operationScroll]) {
       const style = getComputedStyle(region);
       expect(style.overflowX).toBe('hidden');
       expect(style.overflowY).toBe('auto');
@@ -270,7 +272,7 @@ describe('AdeShell · ProjectsSidebar (LXO-97)', () => {
     const tree = await screen.findByRole('tree', { name: 'Projects y Tasks del Core' });
     const projectRow = await within(tree).findByRole('treeitem', { name: /Repo Real/ });
     expect(projectRow.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(projectRow.querySelector('.ps__meta'));
+    fireEvent.click(projectRow.querySelector('.ps__name'));
     expect(projectRow.getAttribute('aria-expanded')).toBe('true');
     expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: PROJECT.id, taskId: null });
 
@@ -1019,7 +1021,7 @@ describe('AdeShell · Project View (LXO-204)', () => {
     fireEvent.click(await screen.findByTestId('open-attention-att-project-route'));
     await flush();
 
-    expect(screen.getByRole('tab', { name: 'Attention' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Atención' }).getAttribute('aria-selected')).toBe('true');
     expect(attentionCalls().at(-1)[1]).toEqual({
       projectId: null, targetKind: 'task', targetId: ITEM.id, category: null, severity: null,
     });
@@ -1180,9 +1182,9 @@ describe('AdeShell · subvista Attention (LXO-100)', () => {
     const pty = screen.getByTestId('pty-sentinel');
 
     const tablist = screen.getByRole('tablist', { name: 'Vista del ADE' });
-    const workspaceTab = within(tablist).getByRole('tab', { name: 'Workspace' });
-    const attentionTab = within(tablist).getByRole('tab', { name: 'Attention' });
-    const activityTab = within(tablist).getByRole('tab', { name: 'Activity' });
+    const workspaceTab = within(tablist).getByRole('tab', { name: 'Intento' });
+    const attentionTab = within(tablist).getByRole('tab', { name: 'Atención' });
+    const activityTab = within(tablist).getByRole('tab', { name: 'Actividad' });
     expect(workspaceTab.getAttribute('aria-selected')).toBe('true');
     expect(attentionTab.getAttribute('aria-selected')).toBe('false');
     expect(activityTab.getAttribute('aria-selected')).toBe('false');
@@ -1198,7 +1200,7 @@ describe('AdeShell · subvista Attention (LXO-100)', () => {
     expect(document.activeElement).toBe(attentionTab);
     expect(document.getElementById(attentionTab.getAttribute('aria-controls')).hidden).toBe(false);
     expect(document.getElementById(workspaceTab.getAttribute('aria-controls')).hidden).toBe(true);
-    expect(screen.getByRole('region', { name: 'Attention' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Esperan tu decisión' })).toBeTruthy();
 
     fireEvent.keyDown(attentionTab, { key: 'Home' });
     expect(workspaceTab.getAttribute('aria-selected')).toBe('true');
@@ -1206,6 +1208,14 @@ describe('AdeShell · subvista Attention (LXO-100)', () => {
     fireEvent.keyDown(workspaceTab, { key: 'End' });
     expect(activityTab.getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(activityTab, { key: 'ArrowLeft' });
+    const mapTab = within(tablist).getByRole('tab', { name: 'Mapa' });
+    expect(mapTab.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(mapTab, { key: 'ArrowLeft' });
+    const compareTab = within(tablist).getByRole('tab', { name: 'Comparar' });
+    expect(compareTab.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(compareTab, { key: 'Home' });
+    expect(workspaceTab.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(workspaceTab, { key: 'ArrowRight' });
     expect(attentionTab.getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(attentionTab, { key: 'ArrowLeft' });
     expect(workspaceTab.getAttribute('aria-selected')).toBe('true');
@@ -1249,7 +1259,7 @@ describe('AdeShell · subvista Attention (LXO-100)', () => {
     expect(projectAttentionCalls()).toHaveLength(projectInAttention);
 
     // De vuelta a Workspace, el Inbox se detiene y el Project retoma su sondeo.
-    fireEvent.click(screen.getByRole('tab', { name: 'Workspace' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Intento' }));
     await flush();
     const inboxAfterWorkspace = inboxAttentionCalls().length;
     const projectAfterWorkspace = projectAttentionCalls().length;
@@ -1299,7 +1309,7 @@ describe('AdeShell · subvista Attention (LXO-100)', () => {
     await flush();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('tab', { name: 'Attention' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Atención' }).getAttribute('aria-selected')).toBe('true');
     expect(attentionCalls().at(-1)[1]).toEqual({ projectId: null, targetKind: 'task', targetId: ITEM.id, category: null, severity: null });
     const filter = screen.getByRole('group', { name: 'Filtro por target' });
     expect(filter.textContent).toContain(`Task ${ITEM.id}`);
@@ -1366,34 +1376,36 @@ describe('AdeShell · subvista Attention (LXO-100)', () => {
     await flush();
     openAttentionTab();
     await flush();
+    // Rediseño: la fila solo selecciona la decisión; «Abrir el detalle» navega al destino exacto.
     const row = (id) => document.querySelector(`[data-attention-id="${id}"]`);
+    const openRow = (id) => { fireEvent.click(row(id)); fireEvent.click(screen.getByRole('button', { name: 'Abrir el detalle' })); };
 
-    fireEvent.click(row('att_run'));
+    openRow('att_run');
     expect(onOpenRun.mock.calls).toEqual([['run-7']]);
     expect(onOpenSpawnRequest).not.toHaveBeenCalled();
     expect(screen.queryByText(/ya no está disponible/)).toBeNull();
 
     // `spawn_request` solo por su callback; si el pendiente ya no existe, se dice y no se navega a otro.
-    fireEvent.click(row('att_spawn'));
+    openRow('att_spawn');
     expect(onOpenSpawnRequest.mock.calls).toEqual([['pend-9']]);
     expect(onOpenRun).toHaveBeenCalledTimes(1);
     expect(screen.getByText('La solicitud de lanzamiento pend-9 ya no está disponible en esta superficie.')).toBeTruthy();
 
-    fireEvent.click(row('att_worktree'));
+    openRow('att_worktree');
     expect(screen.getByText(/aún no abre destinos de tipo worktree \(wt-1\)/)).toBeTruthy();
-    fireEvent.click(row('att_sin_project'));
+    openRow('att_sin_project');
     expect(screen.getByText(/no trae Project/)).toBeTruthy();
     expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: null, taskId: null });
     expect(onActivate).not.toHaveBeenCalled();
 
-    fireEvent.click(row('att_task'));
+    openRow('att_task');
     expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: 'project-otro', taskId: 'task-otra' });
-    expect(screen.getByRole('tab', { name: 'Workspace' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Intento' }).getAttribute('aria-selected')).toBe('true');
     expect(onActivate).toHaveBeenCalledTimes(1);
 
     openAttentionTab();
     await flush();
-    fireEvent.click(row('att_project'));
+    openRow('att_project');
     expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: 'project-otro', taskId: null });
     expect(onActivate).toHaveBeenCalledTimes(2);
   });
@@ -1406,6 +1418,7 @@ describe('AdeShell · subvista Attention (LXO-100)', () => {
     await flush();
 
     fireEvent.click(document.querySelector('[data-attention-id="att_run"]'));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir el detalle' }));
     expect(screen.getByText('El Run run-7 ya no está disponible en esta superficie.')).toBeTruthy();
   });
 });
@@ -1426,7 +1439,7 @@ function coreWithActivity(items = [activityItem(3)]) {
   queryAdeCore.mockImplementation(async (query, args) => (query === 'activity_list' ? activityPage(items) : base(query, args)));
 }
 const activityCalls = () => queryAdeCore.mock.calls.filter(([query]) => query === 'activity_list').map(([, args]) => args);
-const openActivityTab = () => fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+const openActivityTab = () => fireEvent.click(screen.getByRole('tab', { name: 'Actividad' }));
 const scopeButton = (name) => within(screen.getByRole('group', { name: 'Alcance de Activity' })).getByRole('button', { name });
 
 describe('AdeShell · subvista Activity (LXO-99)', () => {
@@ -1444,8 +1457,8 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
     expect(screen.getByTestId('activity-event-9007199254740993').getAttribute('data-seq')).toBe('9007199254740993');
     expect(scopeButton('Global').getAttribute('aria-pressed')).toBe('true');
     expect(scopeButton('Project').disabled).toBe(true);
-    expect(scopeButton('Task').disabled).toBe(true);
-    expect(document.getElementById(screen.getByRole('tab', { name: 'Activity' }).getAttribute('aria-controls')).hidden).toBe(false);
+    expect(scopeButton('Tarea').disabled).toBe(true);
+    expect(document.getElementById(screen.getByRole('tab', { name: 'Actividad' }).getAttribute('aria-controls')).hidden).toBe(false);
   });
 
   it('usa el Project seleccionado y permite pasar a Global sin perder la selección', async () => {
@@ -1458,7 +1471,7 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
 
     expect(scopeButton('Project').getAttribute('aria-pressed')).toBe('true');
     expect(activityCalls().at(-1)).toMatchObject({ projectId: PROJECT.id, targetKind: null, targetId: null });
-    expect(scopeButton('Task').disabled).toBe(true);
+    expect(scopeButton('Tarea').disabled).toBe(true);
     expect(screen.getByTestId('activity-scope-id').textContent).toBe(PROJECT.id);
 
     fireEvent.click(scopeButton('Global'));
@@ -1478,8 +1491,8 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: `Abrir Activity de la Task ${ITEM.id}` })[0]);
     await flush();
 
-    expect(screen.getByRole('tab', { name: 'Activity' }).getAttribute('aria-selected')).toBe('true');
-    expect(scopeButton('Task').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Actividad' }).getAttribute('aria-selected')).toBe('true');
+    expect(scopeButton('Tarea').getAttribute('aria-pressed')).toBe('true');
     expect(activityCalls().at(-1)).toMatchObject({ projectId: null, targetKind: 'task', targetId: ITEM.id });
     expect(onOpenTaskActivity.mock.calls).toEqual([[{ projectId: PROJECT.id, taskId: ITEM.id }]]);
     expect(screen.getByTestId('pty-sentinel')).toBe(pty);
@@ -1491,7 +1504,7 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
     render(shell());
     await pickTask();
     await screen.findAllByRole('region', { name: 'Identidad' });
-    const activityTab = screen.getByRole('tab', { name: 'Activity' });
+    const activityTab = screen.getByRole('tab', { name: 'Actividad' });
     expect(document.activeElement).not.toBe(activityTab);
 
     const action = screen.getAllByRole('button', { name: `Abrir Activity de la Task ${ITEM.id}` })[0];
@@ -1524,11 +1537,11 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
     const initial = activityCalls().length;
     expect(initial).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Workspace' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Intento' }));
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(activityCalls()).toHaveLength(initial);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Actividad' }));
     await flush();
     rerender(shell({ active: false }));
     await flush();
@@ -1554,7 +1567,7 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
     fireEvent.click(await screen.findByTestId('activity-target-event-5'));
 
     expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: PROJECT.id, taskId: null });
-    expect(screen.getByRole('tab', { name: 'Workspace' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Intento' }).getAttribute('aria-selected')).toBe('true');
     expect(onActivate).toHaveBeenCalledTimes(1);
   });
 
@@ -1770,8 +1783,8 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
       await settle();
 
       expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: PROJECT.id, taskId: null });
-      expect(document.getElementById(screen.getByRole('tab', { name: 'Activity' }).getAttribute('aria-controls')).hidden).toBe(true);
-      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Workspace' }));
+      expect(document.getElementById(screen.getByRole('tab', { name: 'Actividad' }).getAttribute('aria-controls')).hidden).toBe(true);
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Intento' }));
     });
 
     it('también mueve el foco tras verificar una Task, pero no lo roba si el usuario ya lo movió', async () => {
@@ -1792,7 +1805,7 @@ describe('AdeShell · subvista Activity (LXO-99)', () => {
       pending.resolve(detailOf({ id: targetTaskId, title: 'Task con foco' }));
       await settle();
       expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: PROJECT.id, taskId: targetTaskId });
-      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Workspace' }));
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Intento' }));
 
       // Segundo intento: el foco sale del panel Activity mientras se verifica; la navegación no lo roba.
       useWorkbenchStore.setState({ adeSelection: { projectId: PROJECT.id, taskId: null } });

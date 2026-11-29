@@ -100,7 +100,7 @@ describe('OrchestratorMode', () => {
   });
 
   it('presenta Projects y Operación en un navegador y un canvas contextual', async () => {
-    mountWith(snapshot([task('t1')]), [], undefined, 'execution-task');
+    mountWith(snapshot([task('execution-task')]), [], undefined, 'execution-task');
 
     expect(screen.queryByRole('button', { name: 'Ejecuciones' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'ADE' })).toBeNull();
@@ -217,7 +217,8 @@ describe('OrchestratorMode', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
     expect(screen.getByText('No hay Projects registrados con este filtro del Core.')).toBeTruthy();
     expect(attempts).toBe(2);
-    expect(useWorkbenchStore.getState().orchView).toBe('executions');
+    // Sin Run ni permiso elegido el inicio es el ADE (no la ayuda legacy de «Ejecuciones»).
+    expect(useWorkbenchStore.getState().orchView).toBe('ade');
   });
 
   it('conserva IDs y foco cuando una actualización de Core deja de listar el Project', async () => {
@@ -284,12 +285,14 @@ describe('OrchestratorMode', () => {
     expect(projectMeta).toBe(projectRow.querySelector('.ps__meta'));
     expect(projectMeta.classList.contains('ps__meta')).toBe(true);
     expect(projectMeta.textContent).toContain('Tasks 1');
-    expect(taskMeta).toBe(taskRow.querySelector('.ps__meta'));
-    expect(taskMeta.classList.contains('ps__meta')).toBe(true);
+    // La fila de Task ya no pinta `.ps__meta`: su descripción accesible es un bloque solo para lectores.
+    expect(taskMeta).toBe(taskRow.querySelector('.ps__sr-only[id]'));
+    expect(taskMeta.classList.contains('ps__sr-only')).toBe(true);
     expect(taskMeta.textContent).toContain('Proveedor claude');
     expect(taskMeta.textContent).toContain('Rama Solo en detalle');
     expect(projectRow.getAttribute('data-project-id')).toBe(project.id);
-    expect(projectRow.querySelector('.ps__id').textContent).toBe(project.id);
+    // El ID del Project ya no se pinta: viaja en el nombre accesible (y en data-project-id).
+    expect(projectRow.getAttribute('aria-label')).toContain(`Project ${project.id}`);
     expect(taskRow.getAttribute('data-task-id')).toBe(item.id);
     expect(taskRow.querySelector('.ps__id').textContent).toBe(item.id);
     expect(projectRow.getAttribute('aria-selected')).toBe('false');
@@ -360,28 +363,33 @@ describe('OrchestratorMode', () => {
       throw new Error(`Query inesperada: ${query}`);
     });
     const attentionRow = (id) => document.querySelector(`[data-attention-id="${id}"]`);
+    // Clic en la fila = elegirla; el destino se abre desde «Abrir el detalle» del panel de la decisión.
+    const openAttention = (id) => {
+      fireEvent.click(attentionRow(id));
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir el detalle' }));
+    };
 
     const projectTaskSidebar = await screen.findByRole('region', { name: 'Projects y Tasks' });
     fireEvent.click(await findTreeitemById(projectTaskSidebar, 'data-project-id', project.id, new RegExp(`Project ${project.id}`)));
-    fireEvent.click(screen.getByRole('tab', { name: 'Attention' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Atención' }));
     await screen.findByTestId('attention-total');
     await waitFor(() => expect(attentionRow('att_run')).toBeTruthy());
 
     // IDs inexistentes: se avisa y la vista no cambia ni cae en otro Run o pendiente.
-    fireEvent.click(attentionRow('att_run_gone'));
-    fireEvent.click(attentionRow('att_p_gone'));
+    openAttention('att_run_gone');
+    openAttention('att_p_gone');
     expect(useWorkbenchStore.getState().orchView).toBe('ade');
     expect(useOrchStore.getState().selected).toBeNull();
     expect(screen.getByText(/La solicitud de lanzamiento p-gone ya no está disponible/)).toBeTruthy();
 
-    fireEvent.click(attentionRow('att_p2'));
+    openAttention('att_p2');
     expect(useWorkbenchStore.getState().orchView).toBe('executions');
     expect(screen.getByTestId('execution-composition').getAttribute('aria-hidden')).toBe('false');
     expect(screen.getByTestId('spawn-p2').className).toContain('is-active');
     expect(screen.getByTestId('spawn-p1').className).not.toContain('is-active');
 
     act(() => useWorkbenchStore.getState().setOrchView('ade'));
-    fireEvent.click(attentionRow('att_run'));
+    openAttention('att_run');
     expect(useWorkbenchStore.getState().orchView).toBe('executions');
     expect(useOrchStore.getState().selected).toBe('coord');
   });
@@ -490,7 +498,7 @@ describe('entorno del worktree', () => {
     const env = { shared: ['node_modules'], copy: ['.env'], skipped: [{ path: 'build', reason: 'git no lo ignora' }] };
     mountWith(snapshot([task('e1', { env, status: 'running' })]));
     fireEvent.click(screen.getByText('e1', { selector: '.orch__task-title' }));
-    fireEvent.click(screen.getByText('Actividad'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Actividad' }));
     expect(screen.getByTestId('worktree-env-shared').textContent).toContain('Enlazado');
     expect(screen.getByTestId('worktree-env-copy').textContent).toContain('.env');
     expect(screen.getByTestId('worktree-env-skipped').textContent).toContain('git no lo ignora');
@@ -499,7 +507,7 @@ describe('entorno del worktree', () => {
   it('una tarea sin reglas de entorno no muestra la sección', () => {
     mountWith(snapshot([task('e2', { status: 'running' })]));
     fireEvent.click(screen.getByText('e2', { selector: '.orch__task-title' }));
-    fireEvent.click(screen.getByText('Actividad'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Actividad' }));
     expect(screen.getByText('Fases')).toBeTruthy();
     expect(screen.queryByTestId('worktree-env')).toBeNull();
   });
