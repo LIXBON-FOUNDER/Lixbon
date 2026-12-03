@@ -11,6 +11,7 @@ use super::{Caller, CodexTerms, Orch, Settings, agents, codex_session, codex_ter
 /// git, de limpieza o de adopción existe en esta superficie.
 const ADE_READ_QUERIES: &[&str] = &[
     "projects_overview",
+    "hosts_list",
     "tasks_by_project",
     "task_detail",
     "attention_list",

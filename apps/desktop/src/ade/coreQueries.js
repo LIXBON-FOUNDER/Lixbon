@@ -652,6 +652,31 @@ function validateTaskDetail(response, args) {
   return response;
 }
 
+function validateHosts(response) {
+  requireObject('hosts_list', response);
+  if (!Array.isArray(response.hosts)) throw invalidResponse('hosts_list', 'falta la lista de hosts');
+  const ids = new Set();
+  for (const host of response.hosts) {
+    if (!host || !isNonemptyText(host.host_id) || ids.has(host.host_id) ||
+        !isNonemptyText(host.label) || typeof host.verified !== 'boolean' ||
+        !['online', 'stale'].includes(host.availability) ||
+        ![host.os, host.arch, host.app_version].every(optionalText) ||
+        !Number.isSafeInteger(host.last_seen) || !Number.isFinite(new Date(host.last_seen).valueOf()) ||
+        !Array.isArray(host.locations) || host.locations.some((location) => !location ||
+          !isNonemptyText(location.project_id) || !isNonemptyText(location.path) ||
+          !['ok', 'missing'].includes(location.state))) {
+      throw invalidResponse('hosts_list', 'hay un host o una ubicación de proyecto inválidos');
+    }
+    ids.add(host.host_id);
+  }
+  if (response.self !== null && !ids.has(response.self)) {
+    throw invalidResponse('hosts_list', 'el host local no coincide con la lista');
+  }
+  return response;
+}
+
+const isNonemptyText = (value) => typeof value === 'string' && value.trim().length > 0;
+
 /**
  * Única tabla de queries read-only del ADE: cada una declara cómo se construye su petición y cómo
  * se valida su respuesta. Una query que no está aquí se rechaza; no hay caída silenciosa a otra.
@@ -660,6 +685,7 @@ function validateTaskDetail(response, args) {
 const QUERY_SPECS = Object.freeze({
   ...F6_QUERY_SPECS,
   projects_overview: { request: projectsOverviewRequest, validate: validateProjectsOverview },
+  hosts_list: { request: () => ({}), validate: validateHosts },
   tasks_by_project: { request: tasksByProjectRequest, validate: validateTasksByProject },
   task_detail: { request: taskDetailRequest, validate: validateTaskDetail },
   attention_list: { request: attentionRequest, validate: validateAttentionList },
