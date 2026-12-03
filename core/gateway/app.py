@@ -25,6 +25,7 @@ from core.persistence.queries import (
 )
 from core.security.auth import security_headers_middleware
 from core.gateway.routers import admin, admin_panel, ask, attachments, auth, avatar, billing, chat, coding, connectors, conversations, ide_auth, images, installer, keys, nodes_admin, nodes_link, oauth, payments, remote, status, support, team, team_issues, versions, ws_status, monitor, visuals, mcp, skills, espacios
+from core.gateway.routers import runtime_relay
 from core.sandbox.alcance import AlcanceCodingMiddleware
 
 FOUNDER_URL = "https://founder.lixbon.com"
@@ -141,6 +142,7 @@ app.include_router(admin_panel.router)
 app.include_router(installer.router)
 app.include_router(versions.router)
 app.include_router(remote.router)
+app.include_router(runtime_relay.router)
 app.include_router(coding.router)     # /api/coding/*: sesiones de Coding en la nube
 app.include_router(ws_status.router)
 app.include_router(monitor.router)
