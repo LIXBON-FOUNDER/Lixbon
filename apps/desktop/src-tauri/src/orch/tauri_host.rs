@@ -59,7 +59,7 @@ fn sesion(app: &AppHandle) -> Result<Sesion, String> {
         .unwrap_or("https://lixbon.com")
         .trim_end_matches('/')
         .to_string();
-    let llave = crate::secret_get("apiKey".into())
+    let llave = crate::desktop::secret_get("apiKey".into())
         .ok()
         .flatten()
         .or_else(|| ajustes.get("apiKey").and_then(Value::as_str).map(String::from))

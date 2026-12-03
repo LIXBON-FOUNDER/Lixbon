@@ -69,6 +69,23 @@ interfaz sin compilar Rust, y responde las rutas del gateway que usan Ajustes
 y el chat. `?auth` abre la pantalla de entrada y `?onboarding` el recorrido
 inicial. No entra en el build de producción.
 
+### Core en una consola
+
+Desde `apps/desktop`, compila `lixbond` sin las dependencias de Tauri.
+
+```bash
+cargo build --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features headless --bin lixbond
+```
+
+Activa el Orquestador desde Desktop y cierra la aplicación antes de ejecutar
+`lixbond --foreground` desde `src-tauri/target/debug` (usa `lixbond.exe` en
+Windows). El Core toma el mismo bloqueo de instancia de Desktop y publica
+la conexión local para `lxo` en `~/.lixbon/orch.json`. Prueba `lxo status`
+desde otra terminal. Pulsa Ctrl+C para apagarlo y liberar el bloqueo.
+
+Esta variante se inicia desde la consola y admite clientes locales. Abre
+Desktop después de apagarla.
+
 ## Estructura
 
 ```
@@ -85,7 +102,8 @@ src/
   lib/                   api.js, stream.js, agent*.js, tauri.js, settings.js, keymap.js, theme.js …
   styles/                CSS con los tokens de la web
 src-tauri/
-  src/lib.rs, main.rs    comandos nativos
+  src/lib.rs             Core compartido por Desktop y lixbond
+  src/desktop.rs         comandos nativos y ciclo de vida de Tauri
   src/mcp.rs             procesos de servidores MCP por stdio
   src/auth_loopback.rs   vuelta del navegador en el inicio de sesión
   src/preview_proxy.rs   proxy de la vista previa + inspector.js (modo Diseño)
