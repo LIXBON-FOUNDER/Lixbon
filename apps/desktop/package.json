@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:lxo": "node scripts/build-lxo.mjs",
+    "build:lxo": "node scripts/build-sidecar.mjs lxo",
+    "build:lixbond": "node scripts/build-sidecar.mjs lixbond",
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run --environment jsdom"

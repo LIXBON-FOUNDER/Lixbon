@@ -131,7 +131,11 @@ Secrets necesarios en el repo: `TAURI_SIGNING_PRIVATE_KEY`,
 ## Compilar el host (src-tauri)
 
 1. Rust 1.87 o superior (`rustup` estable). En Windows, toolchain MSVC y Build Tools de Visual Studio.
-2. Generar el sidecar `lxo` (ignorado por git) antes de `cargo test`: `npm run build:lxo` (ejecuta `node scripts/build-lxo.mjs`). Sin él, el build de Tauri falla porque no encuentra `binaries/lxo-<target>`.
+2. Generar el sidecar `lxo` (ignorado por git) antes de `cargo test`: `npm run build:lxo`. Sin él, el build de Tauri falla porque no encuentra `binaries/lxo-<target>`.
+
+Los instaladores de Windows y macOS incluyen también `lixbond`. Para generar el mismo paquete desde `apps/desktop`,
+usa `npm run tauri -- build --config src-tauri/tauri.package.json`. Para compilar solo el daemon para el host actual,
+usa `npm run build:lixbond`. El ejecutable queda en `src-tauri/binaries/` y acepta `--foreground`.
 3. `cd src-tauri && cargo test`
 
 En una copia limpia (worktree recién creado o `git clean`), `npm run build:lxo` es obligatorio antes del primer `cargo test`: en Windows falta `src-tauri/binaries/lxo-x86_64-pc-windows-msvc.exe` y la compilación del host falla hasta generarlo.
