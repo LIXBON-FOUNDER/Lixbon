@@ -15,7 +15,7 @@ import { LogoMark, ClaudeMark } from '../components/Logo';
 import { StatusIcon } from '../components/StatusIcon';
 import { IconModeOrch } from '../components/IdeIcons';
 import { openInAde, useIdeAttempt } from '../ade/f6Navigation';
-import { useHosts, isOnline } from '../ade/AdeHosts';
+import { useHosts } from '../ade/AdeHosts';
 import { Icono } from '@lixbon/icons';
 import { RunMark } from '../components/RunMark';
 import { ShareButton } from '../components/SharePanel';
@@ -28,8 +28,7 @@ const ChatHeads = lazy(() => import('../team/dock/ChatHeads'));
 function HostsStatus() {
   const { hosts } = useHosts(true);
   if (!hosts.length) return null;
-  const now = Date.now();
-  const online = hosts.filter((h) => isOnline(h, now)).length;
+  const online = hosts.filter((host) => host.availability === 'online').length;
   return (
     <button type="button" className="x-sbar-btn" onClick={() => useWorkbenchStore.getState().showAdeSide('hosts')} title="Ver los hosts">
       <Icono nombre="servidor" size={15} />

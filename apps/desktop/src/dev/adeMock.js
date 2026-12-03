@@ -212,6 +212,21 @@ export function adeQuery(query, args) {
         : { compat: [], core_model: 'legacy', queries: [] };
     case 'projects_overview':
       return { v: 1, filters: { archived: args.archived, machine: null }, total: 2, projects: projects(), unassigned: { tasks: 0, active: 0, failed: 0, attention: { total: 0, by_category: ZERO } } };
+    case 'hosts_list': {
+      if (!vNext) return inactive();
+      const hosts = projects().flatMap((project) => project.locations.map((location) => ({
+        host_id: location.machine,
+        label: location.machine,
+        verified: true,
+        os: location.machine === 'Desktop-PC' ? 'windows' : 'linux',
+        arch: 'x86_64',
+        app_version: '2.2.0',
+        availability: location.machine === 'Desktop-PC' ? 'online' : 'stale',
+        last_seen: location.last_seen_ms,
+        locations: [{ project_id: project.id, path: location.path, state: 'ok' }],
+      })));
+      return { self: 'Desktop-PC', hosts };
+    }
     case 'attention_list': {
       const items = ATTENTION.filter((a) => (!args.project_id || a.project_id === args.project_id) && (!args.target_id || a.target_id === args.target_id) && (!args.category || a.category === args.category));
       return { v: 1, limit: 100, has_more: false, next_cursor: null, items };
