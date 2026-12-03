@@ -26,23 +26,33 @@ const log = (code, fields) => {
  * y `request(action, args)` consulta Attention y, desde Supervisar, permite contestar preguntas del proveedor.
  */
 export function useCoreBootstrap({ enabled = true, sessionId, send, transportOpen, hostConnected, capabilities }) {
-  const [state, setState] = useState(null);
+  const [snapshot, setSnapshot] = useState(null);
   const bootRef = useRef(null);
   const linkRef = useRef(null);
-  const sendRef = useRef(send);
-  sendRef.current = send;
+  const sendRef = useRef({ sessionId, send });
+  sendRef.current = { sessionId, send };
   const linkState = useRef({ transportOpen, hostConnected, capabilities });
   linkState.current = { transportOpen, hostConnected, capabilities };
 
   useEffect(() => {
     if (!enabled) {
-      setState(null);
+      setSnapshot(null);
       return undefined;
     }
-    const link = createCoreLink({ send: (command) => sendRef.current(command) });
-    const boot = createCoreBootstrap({ hostKey: sessionId, request: link.request, cache, log, onChange: setState });
-    linkRef.current = link;
-    bootRef.current = boot;
+    const link = createCoreLink({
+      send: (command) => sendRef.current.sessionId === sessionId
+        ? sendRef.current.send(command)
+        : Promise.resolve({ ok: false, transport: 'closed' }),
+    });
+    const boot = createCoreBootstrap({
+      hostKey: sessionId,
+      request: link.request,
+      cache,
+      log,
+      onChange: (state) => setSnapshot({ sessionId, state }),
+    });
+    linkRef.current = { sessionId, link };
+    bootRef.current = { sessionId, boot };
     boot.setLink(linkState.current);
     boot.setForeground(AppState.currentState !== 'background');
     boot.start();
@@ -58,15 +68,21 @@ export function useCoreBootstrap({ enabled = true, sessionId, send, transportOpe
 
   const capsKey = Array.isArray(capabilities) ? capabilities.join(',') : '';
   useEffect(() => {
-    bootRef.current?.setLink({ transportOpen, hostConnected, capabilities: Array.isArray(capabilities) ? capabilities : null });
+    bootRef.current?.boot.setLink({ transportOpen, hostConnected, capabilities: Array.isArray(capabilities) ? capabilities : null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transportOpen, hostConnected, capsKey]);
 
-  const retry = useCallback(() => bootRef.current?.retry(), []);
-  const handleEvent = useCallback((ev) => linkRef.current?.handleEvent(ev) ?? false, []);
+  const retry = useCallback(() => {
+    if (bootRef.current?.sessionId === sessionId) bootRef.current.boot.retry();
+  }, [sessionId]);
+  const handleEvent = useCallback((ev) => (
+    linkRef.current?.sessionId === sessionId && linkRef.current.link.handleEvent(ev)
+  ), [sessionId]);
   const request = useCallback(
-    (action, args) => (linkRef.current ? linkRef.current.request(action, args) : Promise.resolve({ ok: false, transport: 'closed' })),
-    [],
+    (action, args) => (enabled && linkRef.current?.sessionId === sessionId
+      ? linkRef.current.link.request(action, args)
+      : Promise.resolve({ ok: false, transport: 'closed' })),
+    [enabled, sessionId],
   );
-  return { state, retry, handleEvent, request };
+  return { state: enabled && snapshot?.sessionId === sessionId ? snapshot.state : null, retry, handleEvent, request };
 }

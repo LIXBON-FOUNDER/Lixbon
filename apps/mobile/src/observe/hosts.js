@@ -1,5 +1,5 @@
 // observe/hosts.js — qué IDE muestra Supervisar (LXO-111). Una sesión /remote es un IDE (host). Sin
-// selector multihost completo: se usa el elegido o, si no hay, el primero en línea. Sin dependencias.
+// selector por sesión: se usa el elegido o, si aún no hay elección, el primero en línea.
 
 /** Igual que remoteSessions.isOnline: `host_connected` del gateway manda sobre el `status` de la BD. */
 export function sessionOnline(session) {
@@ -8,14 +8,15 @@ export function sessionOnline(session) {
 }
 
 /**
- * - El elegido sigue elegido aunque se desconecte (se ve «IDE desconectado», no se salta a otro).
+ * - El elegido sigue siendo el único destino aunque se desconecte, termine o deje de aparecer.
  * - Sin elección válida: el primero en línea; si no hay ninguno, el primero de la lista.
  * Devuelve `{ session, candidates }`; `candidates` son las sesiones abiertas, las en línea primero.
  */
 export function pickHost(sessions, selectedId) {
-  const open = (Array.isArray(sessions) ? sessions : []).filter((s) => s && s.id && s.status !== 'ended');
+  const known = (Array.isArray(sessions) ? sessions : []).filter((s) => s?.id);
+  const open = known.filter((s) => s.status !== 'ended');
   const candidates = [...open.filter(sessionOnline), ...open.filter((s) => !sessionOnline(s))];
-  const chosen = (selectedId && open.find((s) => s.id === selectedId)) || candidates[0] || null;
+  const chosen = (selectedId ? known.find((s) => s.id === selectedId) : candidates[0]) ?? null;
   return { session: chosen, candidates };
 }
 
