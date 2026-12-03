@@ -1,0 +1,8 @@
+{
+  "build": {
+    "beforeBuildCommand": "npm run build:lxo && npm run build:lixbond && npm run build"
+  },
+  "bundle": {
+    "externalBin": ["binaries/lxo", "binaries/lixbond"]
+  }
+}

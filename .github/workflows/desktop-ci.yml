@@ -101,5 +101,11 @@ jobs:
       - name: Core (Rust) · pruebas de la biblioteca
         run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml --features headless
 
-      - name: Core sin Tauri · compilación de lixbond
-        run: cargo check --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features headless --bin lixbond
+      - name: Core sin Tauri · compilar y ejecutar el sidecar lixbond
+        run: |
+          npm run build:lixbond
+          triple=$(rustc -vV | sed -n 's/^host: //p' | tr -d '\r')
+          extension=
+          if [[ "$RUNNER_OS" == Windows ]]; then extension=.exe; fi
+          "src-tauri/binaries/lixbond-${triple}${extension}" --help
+        shell: bash
