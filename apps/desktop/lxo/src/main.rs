@@ -22,6 +22,7 @@ mod events;
 mod f5_support;
 mod fork;
 mod handoff;
+mod hosts;
 mod integration;
 mod open;
 mod projects;
@@ -58,6 +59,8 @@ Coordinador (el agente con el que habla el usuario):
   lxo projects [--archived exclude|include|only] [--machine ID] [--json]
                                                   overview de proyectos: estado, tareas, Attention y ubicaciones
                                                   (solo lectura y solo personas; registrar o archivar se decide en Lixbon)
+  lxo host list [--json] | lxo host status [HOST_ID] [--json]
+                                                  hosts y ubicaciones que conoce el Core autenticado
   lxo events [--after SEQ] [--limit N] [filtros] [--json] [--follow]
                                                   Event Log paginado con autenticación de cliente
   lxo tasks [--project ID|NOMBRE] [--active|--final] [--status S] [--json [--schema 2]]
@@ -1146,6 +1149,9 @@ fn main() -> ExitCode {
     }
     if a.at(0).as_deref() == Some("projects") {
         return projects::run(&a);
+    }
+    if a.at(0).as_deref() == Some("host") {
+        return hosts::run(&a);
     }
     if a.at(0).as_deref() == Some("task") && a.at(1).as_deref() == Some("create") {
         return task_create::run(&a);
