@@ -228,6 +228,23 @@ fn desktop_project_workspace_solo_usa_la_ubicacion_local_registrada() {
     assert_eq!(code(w.desktop("project_workspace", json!({"project_id":w.project}))), "link_host_unavailable");
 }
 
+#[test]
+fn desktop_project_workspace_abre_la_ubicacion_local_antes_del_corte() {
+    use super::attention_read_tests::{persona, rpc};
+    use super::projects_tests::{base_de, core_listo, registra, repo};
+
+    let (_cleanup, data, _storage, core) = core_listo();
+    let directory = repo(&base_de(&data), "proyecto-legacy", None);
+    let project = id_de(&registra(&core, &directory));
+    let client = persona(&core, "desktop-legacy", "install-desktop-legacy", "desktop-legacy-test-token-0123456789");
+    let model = rpc(&core, &client, "core_model", json!({})).unwrap();
+    assert_eq!(model["core_model"], "legacy");
+
+    let workspace = rpc(&core, &client, "project_workspace", json!({ "project_id": project })).unwrap();
+    assert_eq!(workspace["project_id"], project);
+    assert_eq!(std::path::Path::new(workspace["root"].as_str().unwrap()), directory.canonicalize().unwrap());
+}
+
 #[cfg(unix)]
 #[test]
 fn desktop_workspace_rechaza_symlink_que_sale_de_la_raiz() {
