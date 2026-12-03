@@ -54,12 +54,18 @@ describe('AttemptDetail (LXO-122)', () => {
     const root = screen.getByTestId('attempt-detail');
     expect(calls[0]).toEqual({ query: 'attempt_detail_v2', args: { attempt_id: 't3-a1' } });
     expect(within(root).getByText('t3-a1')).toBeTruthy();
-    expect(within(root).getByText('Terminado', { selector: '.ade-status' })).toBeTruthy();
+    expect(within(root.querySelector('header')).getByText('Terminado', { selector: '.ade-status' })).toBeTruthy();
+    expect(within(root).getAllByText('Terminado', { selector: '.ade-status' })).toHaveLength(2);
     expect(within(root).getByText('Proveedor').nextSibling.textContent).toBe('codex · gpt-6.1-sol');
     expect(within(root).getByText('implementador / implementar / high')).toBeTruthy();
     // ended_at nulo (Attempts migrados en el cutover): sin hora de fin ni duración inventada.
-    expect(within(root).getByText('duración no disponible')).toBeTruthy();
+    expect(within(root).getAllByText('duración no disponible').length).toBeGreaterThan(0);
     expect(within(root).getByText('Integrado').nextSibling.textContent).toBe('sí');
+    const activity = screen.getByTestId('attempt-activity');
+    expect(within(activity).getByText('Actividad parcial: no incluye eventos de sesión ni worktree')).toBeTruthy();
+    expect(within(activity).getByRole('listitem').textContent).toContain('Completado');
+    // El detalle técnico vive en la pestaña «Acciones y detalles».
+    fireEvent.click(within(root).getByRole('button', { name: 'Acciones y detalles' }));
     fireEvent.click(within(root).getByRole('button', { name: 't3' }));
     expect(onSelectTask).toHaveBeenCalledWith('t3');
 
@@ -82,12 +88,9 @@ describe('AttemptDetail (LXO-122)', () => {
     const review = screen.getByTestId('attempt-review');
     expect(within(review).getByText('accepted')).toBeTruthy();
     expect(within(review).getByText('Vigente para este head')).toBeTruthy();
-    const activity = screen.getByTestId('attempt-activity');
-    expect(within(activity).getByText('Actividad parcial: no incluye eventos de sesión ni worktree')).toBeTruthy();
-    expect(within(activity).getByRole('listitem').textContent).toContain('Completado');
     // Además de las dos lecturas del Attempt, el bloque de capacidades lee lo que ofrece el proveedor (LXO-135) y, con una sesión que se
     // puede reanudar, «Continuar» lee el historial de la Task para saber si este es el último intento, la cola de instrucciones lee la suya y la procedencia (Forks, LXO-145/153) lee `attempt_lineage` y el Proof Pack (LXO-147/155) lee `attempt_proof_pack`.
-    expect(calls.map((call) => call.query).filter((query) => !['provider_capabilities', 'attempts_by_task', 'pending_queue', 'attempt_lineage', 'attempt_proof_pack', 'attempt_integration_preview'].includes(query))).toEqual(['attempt_detail_v2', 'attempt_return_preview', 'activity_list']);
+    expect(calls.map((call) => call.query).filter((query) => !['provider_capabilities', 'attempts_by_task', 'pending_queue', 'attempt_lineage', 'attempt_proof_pack', 'attempt_integration_preview'].includes(query))).toEqual(['attempt_detail_v2', 'activity_list', 'attempt_return_preview']);
     expect(calls.filter((call) => call.query === 'provider_capabilities').every((call) => Object.keys(call.args).length === 0)).toBe(true);
     expect(calls.find((call) => call.query === 'activity_list').args).toMatchObject({ target_kind: 'attempt', target_id: 't3-a1' });
   });
@@ -99,9 +102,13 @@ describe('AttemptDetail (LXO-122)', () => {
     expect(screen.getByText('pc-ana')).toBeTruthy();
     expect(screen.getByText('1 min 0 s')).toBeTruthy();
     expect(screen.getByText(/Desactualizada/)).toBeTruthy();
-    const unknown = screen.getByText(/Estado no reconocido/);
-    expect(unknown.className).toContain('--neutral');
-    expect(unknown.querySelector('details code').textContent).toBe('paused_by_operator');
+    // El estado se ve en la cabecera y en la lista de detalles; ambos en tono neutro y con el valor crudo a mano.
+    const unknowns = screen.getAllByText(/Estado no reconocido/);
+    expect(unknowns).toHaveLength(2);
+    unknowns.forEach((unknown) => {
+      expect(unknown.className).toContain('--neutral');
+      expect(unknown.querySelector('details code').textContent).toBe('paused_by_operator');
+    });
     cleanup();
     mount(() => attemptDetail({ worktree: null, artifacts: [], review: { ...CANONICAL['attempt_detail.v1.json'].attempt.review, status: 'algo_nuevo' } }));
     render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreModel={V1} />);
@@ -133,6 +140,7 @@ describe('AttemptDetail (LXO-122)', () => {
       mount((payload) => (payload.query === 'activity_list' ? attemptActivityPage([]) : CANONICAL['attempt_detail.v1.json']));
       render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreModel={V1} />);
       await flush();
+      fireEvent.click(screen.getByRole('button', { name: 'Acciones y detalles' }));
       const worktree = screen.getByTestId('attempt-worktree');
       const feedback = within(worktree).getByTestId('path-copy-feedback');
       expect(feedback.getAttribute('aria-live')).toBe('polite');

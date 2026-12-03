@@ -23,24 +23,24 @@ describe('Vista previa del ADE', () => {
     expect(screen.getByText('Vista previa · datos simulados')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Runtime de agentes' })).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Ciclo de vida del Intento' })).toBeTruthy();
-    expect(tab('Workspace').getAttribute('aria-selected')).toBe('true');
+    expect(tab('Intento').getAttribute('aria-selected')).toBe('true');
   });
 
   it('cuenta Attention en un solo sitio del navegador y lo abre', () => {
     mount();
-    const need = screen.getByRole('button', { name: /Esperan tu decisión/ });
-    expect(within(need).getByText('9')).toBeTruthy();
+    const need = screen.getByRole('button', { name: /9 esperan tu decisión/ });
+    expect(within(need).getByText('9 esperan tu decisión')).toBeTruthy();
     fireEvent.click(need);
-    expect(tab('Attention').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Attention' })).toBeTruthy();
+    expect(tab('Atención').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Atención' })).toBeTruthy();
   });
 
   it('decide desde el teclado: A permite una vez el permiso elegido y pasa al siguiente', () => {
     mount();
-    fireEvent.click(tab('Attention'));
+    fireEvent.click(tab('Atención'));
     const detail = screen.getByRole('region', { name: 'Solicitud elegida' });
     expect(within(detail).getByText('Red y un binario sin verificar')).toBeTruthy();
-    expect(within(detail).getByText('Justo antes, el agente')).toBeTruthy();
+    expect(within(detail).getByText('Lo que hizo antes de pedirlo')).toBeTruthy();
     fireEvent.keyDown(detail, { key: 'a' });
     expect(usePreviewStore.getState().attention.some((x) => x.id === 'at_net_ch')).toBe(false);
     expect(usePreviewStore.getState().decisions[0]).toMatchObject({ decision: 'allow_once', command: expect.stringContaining('curl') });
@@ -48,10 +48,10 @@ describe('Vista previa del ADE', () => {
 
   it('el riesgo alto no ofrece permitir en todo el Intento', () => {
     mount();
-    fireEvent.click(tab('Attention'));
+    fireEvent.click(tab('Atención'));
     const detail = screen.getByRole('region', { name: 'Solicitud elegida' });
     expect(within(detail).queryByRole('button', { name: 'Permitir en este Intento' })).toBeNull();
-    expect(within(detail).getByText(/sin opción «siempre»/)).toBeTruthy();
+    expect(within(detail).getByText(/Riesgo alto: solo se puede permitir una vez/)).toBeTruthy();
   });
 
   it('con el agente ocupado, Enter deja la instrucción en la cola sin interrumpir', () => {

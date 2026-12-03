@@ -39,8 +39,9 @@ describe('historial único', () => {
     await waitForAll();
     expect(screen.getByTestId('hist-filter-all').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('hist-filter-codex').getAttribute('title')).toContain('1');
-    const marks = Array.from(document.querySelectorAll('.hist__mark')).map((e) => e.getAttribute('title')).sort();
-    expect(marks).toEqual(['Claude Code', 'Codex', 'Lixbon']);
+    // La marca de cada agente vive en los filtros (la fila ya no lleva marca propia): uno por motor, con su recuento.
+    const marks = ['claude', 'codex', 'lixbon'].map((id) => screen.getByTestId(`hist-filter-${id}`).getAttribute('title'));
+    expect(marks).toEqual(['Claude Code · 1', 'Codex · 1', 'Lixbon · 1']);
   });
 
   it('el filtro deja un solo agente y se recuerda', async () => {

@@ -168,11 +168,15 @@ describe('TaskWorkspace · navegación por IDs durables', () => {
     const onNavigate = vi.fn();
     renderView(childFixture({ child_ids: ['task-grandchild'] }), { onNavigate });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir Task padre task-root' }));
+    // El padre aparece dos veces: en el resumen («Tarea principal») y en «Detalles de la tarea».
+    const parents = screen.getAllByRole('button', { name: 'Abrir Task padre task-root' });
+    expect(parents).toHaveLength(2);
+    parents.forEach((button) => fireEvent.click(button));
     fireEvent.click(screen.getByRole('button', { name: 'Abrir Task raíz task-root' }));
     fireEvent.click(screen.getByRole('button', { name: 'Abrir Task hija task-grandchild' }));
 
     expect(onNavigate.mock.calls).toEqual([
+      [{ projectId: PROJECT_ID, taskId: 'task-root' }],
       [{ projectId: PROJECT_ID, taskId: 'task-root' }],
       [{ projectId: PROJECT_ID, taskId: 'task-root' }],
       [{ projectId: PROJECT_ID, taskId: 'task-grandchild' }],
@@ -788,14 +792,16 @@ describe('TaskWorkspace · teclado y ARIA (LXO-98)', () => {
   it('cada región apunta a un encabezado existente y los ids no se repiten', () => {
     renderView(taskFixture(), { onNavigate: vi.fn(), onOpenActivity: vi.fn(), onOpenAttention: vi.fn() });
 
-    const regions = screen.getAllByRole('region'); // Task + Identidad, Estado, Ejecución y jerarquía, Ubicación, Contexto, Tiempos
-    expect(regions).toHaveLength(7);
+    // Task + 5 secciones del resumen (Objetivo, Criterios, Restricciones, Decisiones, Tarea principal)
+    // + Identidad, Estado, Ejecución y jerarquía, Ubicación, Contexto, Tiempos
+    const regions = screen.getAllByRole('region');
+    expect(regions).toHaveLength(12);
     for (const region of regions) {
       const heading = document.getElementById(region.getAttribute('aria-labelledby'));
       expect(heading, region.getAttribute('aria-labelledby')).toBeTruthy();
       expect(heading.textContent.length).toBeGreaterThan(0);
     }
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(6);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(11);
     const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
     expect(new Set(ids).size).toBe(ids.length);
   });

@@ -137,8 +137,8 @@ describe('AppShell · modo Orquestador (ADE) al cambiar de modo', () => {
     fireEvent.click(await treeitem(sidebar, 'data-project-id', project.id));
     const taskRow = await treeitem(sidebar, 'data-task-id', item.id);
     fireEvent.click(taskRow);
-    fireEvent.click(screen.getByRole('tab', { name: 'Attention' }));
-    expect(screen.getByRole('tab', { name: 'Attention' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Atención' }));
+    expect(screen.getByRole('tab', { name: 'Atención' }).getAttribute('aria-selected')).toBe('true');
     taskRow.focus();
     expect(document.activeElement).toBe(taskRow);
     // Segunda página del Project: el cursor y las filas extra deben sobrevivir al cambio de modo.
@@ -174,7 +174,7 @@ describe('AppShell · modo Orquestador (ADE) al cambiar de modo', () => {
     });
     await setMode('orch');
     expect(useWorkbenchStore.getState().adeSelection).toEqual({ projectId: project.id, taskId: item.id });
-    expect(screen.getByRole('tab', { name: 'Attention' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Atención' }).getAttribute('aria-selected')).toBe('true');
     const returned = await screen.findByRole('region', { name: 'Projects y Tasks' });
     const returnedRow = await treeitem(returned, 'data-task-id', item.id);
     await waitFor(() => expect(overviewRefreshStarted).toBe(true));

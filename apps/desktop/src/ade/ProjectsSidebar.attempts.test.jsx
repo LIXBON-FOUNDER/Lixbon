@@ -70,10 +70,12 @@ describe('ProjectsSidebar · TaskNode (LXO-120)', () => {
   });
 
   it('último intento fallido: «Falló» con su hora y estado de Task distinto del del Attempt', async () => {
-    mountCore();
+    // Con varios intentos la fila de la Task solo cuenta «N intentos» (el chip vive en cada intento); el chip con la hora acompaña a la Task con un único intento.
+    const single = { ...VARIANTS.lastFailed, attempt_count: 1 };
+    mountCore({ v2: () => taskListPage([VARIANTS.zero, VARIANTS.one, VARIANTS.many, single, VARIANTS.unknownStatus]) });
     await renderSidebar();
     const t7 = row('t7');
-    const chip = within(t7).getByText('Intento #2 · Falló');
+    const chip = within(t7).getByText((_, el) => el.classList.contains('ps__astatus') && el.textContent.includes('Intento #2 · Falló'));
     expect(chip.className).toContain('--failed');
     expect(within(t7).getByText(formatUtc(1792000008000).label).getAttribute('dateTime')).toBe(new Date(1792000008000).toISOString());
     expect(within(t7).getByText('Fallida')).toBeTruthy();

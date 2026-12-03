@@ -76,6 +76,7 @@ describe('Reintentar un intento', () => {
     const calls = mountCore();
     mount();
     await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Acciones y detalles' }));
     fireEvent.click(screen.getByTestId('attempt-retry-open'));
     expect(screen.getByTestId('attempt-retry').textContent).toMatch(/mismo worktree: lo que dejó a medias este intento sigue ahí/);
     expect(sent(calls)).toEqual([]);

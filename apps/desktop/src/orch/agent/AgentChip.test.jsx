@@ -22,11 +22,15 @@ describe('AgentChip', () => {
     expect(screen.getByTestId('k').querySelector('.agentchip__detail')).toBeNull();
   });
 
-  it('Claude usa su marca y Codex una inicial', () => {
+  it('Claude y Codex usan su marca; un proveedor desconocido, una inicial', () => {
     const { container, rerender } = render(<AgentChip provider="claude" />);
     expect(container.querySelector('.claudemark')).not.toBeNull();
     rerender(<AgentChip provider="codex" />);
-    expect(container.querySelector('.providermark').textContent).toBe('C');
+    expect(container.querySelector('.claudemark')).toBeNull();
+    expect(container.querySelector('.providermark')).toBeNull();
+    expect(container.querySelector('.agentchip svg')).not.toBeNull();
+    rerender(<AgentChip provider="kimi" />);
+    expect(container.querySelector('.providermark').textContent).toBe('K');
   });
 });
 

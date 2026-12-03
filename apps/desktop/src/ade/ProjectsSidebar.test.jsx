@@ -1714,7 +1714,10 @@ describe('ProjectsSidebar', () => {
     await screen.findByText(/Este Project no tiene Tasks activas/);
     expect(alpha.getAttribute('aria-expanded')).toBe('true');
 
-    fireEvent.click(alpha.querySelector('.ps__meta'));
+    // Los detalles del proyecto (metadatos) son un control propio: abrirlos no pliega la tarjeta.
+    fireEvent.click(alpha.querySelector('.ps__project-details summary'));
+    expect(alpha.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(alpha.querySelector('.ps__line'));
     await waitFor(() => expect(alpha.getAttribute('aria-expanded')).toBe('false'));
     clickProject(alpha);
     await screen.findByText(/Este Project no tiene Tasks activas/);
@@ -1887,15 +1890,20 @@ describe('ProjectsSidebar', () => {
     await screen.findByText('Running');
     fireEvent.click(screen.getByRole('radio', { name: 'Todas' }));
 
-    const badgeOf = (title) => screen.getByRole('treeitem', { name: new RegExp(title) })
-      .querySelector('.ps__badge--task');
+    const rowOf = (title) => screen.getByRole('treeitem', { name: new RegExp(title) });
+    const badgeOf = (title) => rowOf(title).querySelector('span[data-status]');
     await waitFor(() => expect(badgeOf('Failed')).toBeTruthy());
     expect(badgeOf('Running').classList.contains('ps__badge--active')).toBe(true);
     expect(badgeOf('Waiting').classList.contains('ps__badge--waiting')).toBe(true);
     expect(badgeOf('Failed').classList.contains('ps__badge--failed')).toBe(true);
-    expect(badgeOf('Failed').classList.contains('ps__badge--final')).toBe(true);
     expect(badgeOf('Done').classList.contains('ps__badge--done')).toBe(true);
-    expect(badgeOf('Done').classList.contains('ps__badge--final')).toBe(true);
+    // «Final» ya no es una clase del badge: la fila lo declara (data-final / is-final).
+    expect(rowOf('Running').getAttribute('data-final')).toBe('false');
+    expect(rowOf('Waiting').getAttribute('data-final')).toBe('false');
+    expect(rowOf('Failed').getAttribute('data-final')).toBe('true');
+    expect(rowOf('Failed').classList.contains('is-final')).toBe(true);
+    expect(rowOf('Done').getAttribute('data-final')).toBe('true');
+    expect(rowOf('Done').classList.contains('is-final')).toBe(true);
   });
 
   it('las actualizaciones en segundo plano no roban foco ni cambian selección o expansión', async () => {

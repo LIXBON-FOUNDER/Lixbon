@@ -25,7 +25,7 @@ vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { proposeDimensions() { ret
 vi.mock('@xterm/addon-unicode11', () => ({ Unicode11Addon: class {} }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
-vi.mock('../editor/TerminalPanel', () => ({ FONT: 'Arial' }));
+vi.mock('../editor/TerminalPanel', () => ({ FONT: 'Arial', TERMINAL_FONT_SIZE: 13 }));
 vi.mock('../editor/xtermThemes', () => ({ currentXtermTheme: () => ({}) }));
 vi.mock('../editor/themeMode', () => ({ watchTheme: () => () => {} }));
 vi.mock('../lib/orchTermSize', () => ({ computePtySize: (cols, rows) => ({ cols: Math.max(200, cols), rows }), ptyCols: { set: vi.fn() } }));

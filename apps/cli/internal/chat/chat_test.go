@@ -508,7 +508,10 @@ func TestAskModeCanFetchAPageAndKeepsItInTheHistory(t *testing.T) {
 	for _, tool := range g.bodyAt(0)["tools"].([]any) {
 		names = append(names, tool.(map[string]any)["function"].(map[string]any)["name"].(string))
 	}
-	readOnly := slices.DeleteFunc(slices.Clone(agent.AskTools), func(n string) bool { return strings.HasPrefix(n, "browser_") })
+	readOnly := slices.DeleteFunc(slices.Clone(agent.AskTools), func(n string) bool {
+		// show_preview solo existe en una sesión de Coding, con panel donde abrirla.
+		return strings.HasPrefix(n, "browser_") || n == "show_preview"
+	})
 	if !slices.Equal(names, readOnly) {
 		t.Fatalf("en ask van solo las herramientas de lectura: %v", names)
 	}
