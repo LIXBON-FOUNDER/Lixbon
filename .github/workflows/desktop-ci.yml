@@ -99,4 +99,7 @@ jobs:
         run: cargo test --locked --manifest-path lxo/Cargo.toml
 
       - name: Core (Rust) · pruebas de la biblioteca
-        run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml
+        run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml --features headless
+
+      - name: Core sin Tauri · compilación de lixbond
+        run: cargo check --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features headless --bin lixbond

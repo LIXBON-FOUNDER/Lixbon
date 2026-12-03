@@ -52,15 +52,15 @@ mod almacen {
     const NOMBRE: &str = "session";
 
     pub fn leer(_app: &AppHandle) -> Option<Sesion> {
-        crate::secret_get(NOMBRE.into()).ok().flatten().and_then(|t| serde_json::from_str(&t).ok())
+        crate::desktop::secret_get(NOMBRE.into()).ok().flatten().and_then(|t| serde_json::from_str(&t).ok())
     }
 
     pub fn guardar(_app: &AppHandle, s: &Sesion) -> Result<(), String> {
-        crate::secret_set(NOMBRE.into(), serde_json::to_string(s).map_err(|e| e.to_string())?)
+        crate::desktop::secret_set(NOMBRE.into(), serde_json::to_string(s).map_err(|e| e.to_string())?)
     }
 
     pub fn borrar(_app: &AppHandle) {
-        let _ = crate::secret_delete(NOMBRE.into());
+        let _ = crate::desktop::secret_delete(NOMBRE.into());
     }
 }
 

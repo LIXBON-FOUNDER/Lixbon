@@ -5,6 +5,8 @@ description = "Lixbon"
 authors = ["Lixbon by GBX"]
 edition = "2021"
 rust-version = "1.87"
+default-run = "lixbon"
+autobins = false
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -15,37 +17,58 @@ rust-version = "1.87"
 name = "app_lixbon_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "lixbon"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[[bin]]
+name = "lixbond"
+path = "src/bin/lixbond.rs"
+required-features = ["headless"]
+
+[features]
+default = ["desktop"]
+desktop = [
+    "dep:ignore", "dep:notify", "dep:tauri", "dep:tauri-build",
+    "dep:tauri-plugin-deep-link", "dep:tauri-plugin-dialog", "dep:tauri-plugin-http",
+    "dep:tauri-plugin-notification", "dep:tauri-plugin-opener", "dep:tauri-plugin-process",
+    "dep:tauri-plugin-single-instance", "dep:tauri-plugin-store", "dep:tauri-plugin-updater",
+    "dep:trash", "dep:zip",
+]
+headless = ["dep:tokio"]
+
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { optional = true, version = "2", features = [] }
 
 [dependencies]
 # `devtools`: habilita el inspector (Ctrl+Shift+I) también en builds de release,
 # para poder diagnosticar errores de la UI en la app instalada.
-tauri = { version = "2", features = ["devtools"] }
-tauri-plugin-opener = "2"
-tauri-plugin-store = "2"
-tauri-plugin-updater = "2"
-tauri-plugin-process = "2"
-tauri-plugin-notification = "2"
-tauri-plugin-dialog = "2"
+tauri = { optional = true, version = "2", features = ["devtools"] }
+tauri-plugin-opener = { version = "2", optional = true }
+tauri-plugin-store = { version = "2", optional = true }
+tauri-plugin-updater = { version = "2", optional = true }
+tauri-plugin-process = { version = "2", optional = true }
+tauri-plugin-notification = { version = "2", optional = true }
+tauri-plugin-dialog = { version = "2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 portable-pty = "0.8"
 vt100 = "0.16"
-notify = "6"
+notify = { version = "6", optional = true }
 regex = "1"
 # Walker de ripgrep: respeta el .gitignore del proyecto en búsqueda/listado.
-ignore = "0.4"
+ignore = { version = "0.4", optional = true }
 # Papelera del SO para delete_entry (borrar deja de ser irreversible).
-trash = "5"
+trash = { version = "5", optional = true }
 # Almacén SQLite del Core (módulo `store`, slice B). SQLite va incluido (3.46):
 # no depende de la del sistema y `STRICT` exige >= 3.37.
 rusqlite = { version = "0.32", features = ["bundled"] }
-tauri-plugin-http = "~2.6"
-tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
-tauri-plugin-deep-link = "2"
+tauri-plugin-http = { version = "~2.6", optional = true }
+tauri-plugin-single-instance = { optional = true, version = "2", features = ["deep-link"] }
+tauri-plugin-deep-link = { version = "2", optional = true }
 # Catálogo de skills: paquete zip verificado por sha256 (Ajustes › Skills).
-zip = { version = "4", default-features = false, features = ["deflate"] }
+zip = { optional = true, version = "4", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
 base64 = "0.22"
 getrandom = "0.3"
@@ -53,6 +76,7 @@ ring = "0.17"
 # Borra de memoria los secretos del almacén seguro al soltarlos (ya compilado
 # como dependencia de keyring).
 zeroize = "1"
+tokio = { version = "1", features = ["macros", "rt", "signal"], optional = true }
 
 # Windows Credential Manager para guardar la API key cifrada (DPAPI) en vez
 # de en claro en el JSON de settings. Solo Windows: en otros SO el frontend

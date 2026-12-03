@@ -1246,6 +1246,7 @@ mod tests {
     }
 
     /// Los tres comandos por el IPC de Tauri (MockRuntime), con el JSON de la webview.
+    #[cfg(feature = "desktop")]
     #[test]
     fn la_webview_envia_pending_id_en_snake_case() {
         use tauri::ipc::{CallbackFn, InvokeBody};

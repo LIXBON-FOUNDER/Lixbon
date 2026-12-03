@@ -21,8 +21,10 @@ export function useObserve({ sessions, active }) {
   const api = useApi();
   const auth = useAuth();
   const [selectedId, setSelectedId] = useState(null);
+  const [selectionReady, setSelectionReady] = useState(false);
   const { session, candidates } = useMemo(() => pickHost(sessions, selectedId), [sessions, selectedId]);
-  const sessionId = session?.id || null;
+  const sessionId = selectionReady ? (selectedId ?? session?.id ?? null) : null;
+  const connectable = Boolean(sessionId && session?.id === sessionId && session.status !== 'ended');
   const [link, setLink] = useState('connecting');
   const [hostConnected, setHostConnected] = useState(false);
   const [meta, setMeta] = useState(null);
@@ -31,12 +33,25 @@ export function useObserve({ sessions, active }) {
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
+    let mounted = true;
     AsyncStorage.getItem(HOST_KEY)
-      .then((id) => id && setSelectedId((cur) => cur ?? id))
-      .catch(() => {});
+      .then((id) => { if (mounted && id) setSelectedId((cur) => cur ?? id); })
+      .catch(() => {})
+      .finally(() => { if (mounted) setSelectionReady(true); });
+    return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    if (!selectionReady || selectedId || !sessionId) return;
+    setSelectedId(sessionId);
+    AsyncStorage.setItem(HOST_KEY, sessionId).catch(() => {});
+  }, [selectionReady, selectedId, sessionId]);
+
   const select = useCallback((id) => {
+    const old = socketRef.current;
+    if (old?.sessionId === id) return;
+    socketRef.current = null;
+    old?.socket?.close();
     setSelectedId(id);
     AsyncStorage.setItem(HOST_KEY, id).catch(() => {});
   }, []);
@@ -44,14 +59,17 @@ export function useObserve({ sessions, active }) {
   useEffect(() => {
     setHostConnected(false);
     setMeta(null);
-    setLink('connecting');
-    if (!active || !sessionId) return undefined;
+    setLink(sessionId && !connectable ? 'closed' : 'connecting');
+    if (!active || !connectable) return undefined;
+    const connection = { sessionId, socket: null };
+    socketRef.current = connection;
     const socket = openRemoteSocket({
       base: api.base,
       getToken: auth.currentToken,
       sessionId,
       getSeq: () => NO_REPLAY,
       onEvent: (ev) => {
+        if (socketRef.current !== connection) return;
         if (coreEventRef.current?.(ev)) return;
         if (ev.type === 'channel_status') {
           setHostConnected(!!ev.host_connected);
@@ -63,33 +81,37 @@ export function useObserve({ sessions, active }) {
           setHostConnected(false);
         }
       },
-      onStatus: setLink,
-      onEnded: () => setHostConnected(false),
+      onStatus: (status) => { if (socketRef.current === connection) setLink(status); },
+      onEnded: () => { if (socketRef.current === connection) setHostConnected(false); },
       appState: AppState,
     });
-    socketRef.current = socket;
+    connection.socket = socket;
     return () => {
-      socketRef.current = null;
+      if (socketRef.current === connection) socketRef.current = null;
       socket.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, active]);
+  }, [sessionId, active, connectable]);
 
   const send = useCallback(async (command) => {
-    const socket = socketRef.current;
-    if (!socket) return { ok: false };
+    const connection = socketRef.current;
+    if (!connectable || connection?.sessionId !== sessionId || !connection?.socket) return { ok: false };
     const privateOperation = ['mobile_question', 'mobile_launch_approval', 'mobile_review', 'mobile_controls'].includes(command.action);
-    const res = await socket.send(command, { replay: !privateOperation });
+    const res = await connection.socket.send(command, { replay: !privateOperation });
     return res.retry ? { ok: false } : res;
-  }, []);
+  }, [sessionId, connectable]);
 
+  const liveScope = active && connectable && socketRef.current?.sessionId === sessionId;
+  const connectionLink = liveScope ? link : sessionId && !connectable ? 'closed' : 'connecting';
+  const connected = liveScope && hostConnected;
+  const scopedMeta = liveScope ? meta : null;
   const core = useCoreBootstrap({
     enabled: active && !!sessionId,
     sessionId: sessionId || 'none',
     send,
-    transportOpen: link === 'open',
-    hostConnected,
-    capabilities: meta?.capabilities,
+    transportOpen: connectionLink === 'open',
+    hostConnected: connected,
+    capabilities: scopedMeta?.capabilities,
   });
   coreEventRef.current = core.handleEvent;
 
@@ -108,11 +130,11 @@ export function useObserve({ sessions, active }) {
   const home = useCallback(() => setStack([{ name: 'home' }]), []);
   useEffect(() => home(), [sessionId, home]);
 
-  const view = connectionView({ core: core.state, link, hostConnected, hasHost: !!session, now });
+  const view = connectionView({ core: core.state, link: connectionLink, hostConnected: connected, hasHost: !!sessionId, now });
   return {
-    session, candidates, select, meta, link, hostConnected,
+    session, selectedId, candidates, select, meta: scopedMeta, link: connectionLink, hostConnected: connected,
     core: core.state, retry: core.retry, request: core.request, view, now,
-    capabilities: Array.isArray(meta?.capabilities) ? meta.capabilities : null,
+    capabilities: Array.isArray(scopedMeta?.capabilities) ? scopedMeta.capabilities : null,
     stack, route: stack[stack.length - 1], push, pop, home,
   };
 }

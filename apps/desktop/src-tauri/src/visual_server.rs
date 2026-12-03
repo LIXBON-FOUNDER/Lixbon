@@ -17,7 +17,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, State};
 
-use crate::WorkspaceRoot;
+use crate::desktop::WorkspaceRoot;
 
 struct Inner {
     token: String,

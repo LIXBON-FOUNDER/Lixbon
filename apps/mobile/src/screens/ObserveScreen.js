@@ -53,7 +53,7 @@ export default function ObserveScreen({ obs, onMenu, routes = ROUTES }) {
   const pickHost = async () => {
     if (obs.candidates.length === 0) return;
     const value = await sheet({
-      title: 'IDE que supervisas',
+      title: 'Host que supervisas',
       items: obs.candidates.map((s) => ({
         label: hostName(s),
         description: sessionOnline(s) ? 'Conectado' : 'Desconectado',
@@ -65,14 +65,16 @@ export default function ObserveScreen({ obs, onMenu, routes = ROUTES }) {
     if (value) obs.select(value);
   };
 
-  const title = atHome ? (session ? hostName(session, obs.meta) : 'Supervisar') : ROUTE_TITLE[route.name] || 'Supervisar';
+  const hostLabel = session ? hostName(session, obs.meta) : obs.selectedId ? 'Host seleccionado' : null;
+  const title = atHome ? hostLabel || 'Supervisar' : ROUTE_TITLE[route.name] || 'Supervisar';
+  const canChangeHost = obs.candidates.some(({ id }) => id !== session?.id);
   const Route = routes[route.name];
 
   return (
     <View style={{ flex: 1 }}>
       <ChatHeader
         title={title}
-        onTitle={atHome && obs.candidates.length > 1 ? pickHost : undefined}
+        onTitle={atHome && canChangeHost ? pickHost : undefined}
         dot={atHome ? (obs.view.kind === KIND.ONLINE ? 'live' : 'idle') : null}
         leadingIcon={atHome ? 'menu' : 'arrow-left'}
         onLeading={atHome ? onMenu : obs.pop}
@@ -83,7 +85,7 @@ export default function ObserveScreen({ obs, onMenu, routes = ROUTES }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <ConnectionBanner view={obs.view} onRetry={obs.retry} hostLabel={session ? hostName(session, obs.meta) : null} />
+        <ConnectionBanner view={obs.view} onRetry={obs.retry} hostLabel={hostLabel} />
         {Route ? (
           <Route obs={obs} route={route} />
         ) : (
