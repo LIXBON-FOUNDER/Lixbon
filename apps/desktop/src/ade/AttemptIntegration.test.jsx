@@ -52,7 +52,8 @@ function mountCore({ status = 'done', previews = [preview()], decide = () => ({ 
   });
   return calls;
 }
-const mount = () => render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreModel={V1} />);
+// La integración vive en la pestaña «Cambios» del intento.
+const mount = () => render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreModel={V1} requestedTab={{ tab: 'changes' }} />);
 const sent = (calls) => calls.filter((c) => c.command === 'orch_call').map((c) => c.payload);
 const byId = (id) => screen.getByTestId(id);
 

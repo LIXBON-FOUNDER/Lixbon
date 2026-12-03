@@ -1,3 +1,4 @@
+import { StatusIcon } from '@lixbon/icons/status';
 // Ring.jsx — anillo de progreso: girando para "en curso" o fijo para un %.
 // El que gira es el de todo el IDE (StatusIcon «trabajando», botones ocupados): anillo tenue
 // del mismo color y un tramo que gira, en el color del texto salvo que se pida otro.

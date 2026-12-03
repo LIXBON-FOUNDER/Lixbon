@@ -13,6 +13,7 @@ import { ProfilePage } from '../sections/Settings/pages/ProfilePage';
 import { UsagePage } from '../sections/Settings/pages/UsagePage';
 import { AgentPage } from '../sections/Settings/pages/AgentPage';
 import { EditorPage } from '../sections/Settings/pages/EditorPage';
+import { AppearancePage } from '../sections/Settings/pages/AppearancePage';
 import { ServerPage } from '../sections/Settings/pages/ServerPage';
 import { OrchestratorPage } from '../sections/Settings/pages/OrchestratorPage';
 import { McpPage } from '../sections/Settings/pages/McpPage';
@@ -23,6 +24,9 @@ import { MascotaPage } from '../sections/Settings/pages/MascotaPage';
 import { Keybindings } from '../sections/Settings/Keybindings';
 import { getAppVersion } from '../lib/tauri';
 import { Icono } from '@lixbon/icons';
+
+const IconAppearance = (props) => <Icono nombre="paleta" {...props} />;
+const IconMcp = (props) => <Icono nombre="nodos" {...props} />;
 
 const GROUPS = [
   { label: 'Cuenta', items: [

@@ -5,6 +5,7 @@ import { queryAdeCore } from './coreQueries';
 import { useWorkbenchStore } from '../store/workbenchStore';
 
 vi.mock('./coreQueries', async (importOriginal) => ({ ...(await importOriginal()), queryAdeCore: vi.fn() }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));
 
 // Estas pruebas de integración montan AdeShell y la paleta con Core simulado. El fixture contiene
 // 2 Projects, 2 Tasks y 4 Attention (8 opciones). Las consultas por rol de `option` con filtro `name`

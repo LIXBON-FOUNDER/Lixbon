@@ -8,7 +8,7 @@ const PR_LIST_FIELDS = 'number,title,author,headRefName,baseRefName,state,isDraf
 const PR_VIEW_FIELDS = [
   'number', 'title', 'body', 'author', 'headRefName', 'baseRefName', 'state', 'isDraft', 'mergeable',
   'reviewDecision', 'reviews', 'reviewRequests', 'labels', 'statusCheckRollup', 'commits', 'files', 'url',
-  'closingIssuesReferences', 'additions', 'deletions', 'mergedAt', 'createdAt',
+  'closingIssuesReferences', 'additions', 'deletions', 'mergedAt', 'createdAt', 'autoMergeRequest', 'headRefOid',
 ].join(',');
 const RUN_FIELDS = 'databaseId,number,attempt,displayTitle,name,workflowName,workflowDatabaseId,status,conclusion,event,headBranch,headSha,createdAt,startedAt,updatedAt,url';
 

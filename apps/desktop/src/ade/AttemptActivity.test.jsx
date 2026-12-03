@@ -127,11 +127,11 @@ describe('AttemptActivity · A7 · tramos de ejecución', () => {
     await flush();
     const groups = screen.getAllByTestId('attempt-activity-group');
     expect(groups.map((g) => g.getAttribute('data-group-kind'))).toEqual(['run', 'run', 'before']);
-    expect(groups[0].querySelector('h5').textContent).toContain('Ejecución 2');
-    expect(groups[0].querySelector('h5').textContent).toContain('1 min 30 s · Completado');
-    expect(groups[1].querySelector('h5').textContent).toContain('Ejecución 1');
-    expect(groups[1].querySelector('h5').textContent).toContain('30 s · Esperando una respuesta');
-    expect(groups[2].querySelector('h5').textContent).toBe('Solicitud y aprobación');
+    expect(groups[0].querySelector('summary').textContent).toContain('Ejecución 2');
+    expect(groups[0].querySelector('summary').textContent).toContain('1 min 30 s · Completado');
+    expect(groups[1].querySelector('summary').textContent).toContain('Ejecución 1');
+    expect(groups[1].querySelector('summary').textContent).toContain('30 s · Esperando una respuesta');
+    expect(groups[2].querySelector('summary').textContent).toContain('Solicitud y aprobación');
     // Los eventos siguen siendo las únicas filas y conservan el orden del más nuevo al más viejo.
     expect(within(screen.getByTestId('attempt-activity')).getAllByRole('listitem').map((r) => r.getAttribute('data-event-id'))).toEqual(['ev-6', 'ev-5', 'ev-4', 'ev-3', 'ev-2', 'ev-1']);
     expect(screen.getByTestId('attempt-activity-grouping').textContent).toMatch(/no los mensajes del agente/);
@@ -151,6 +151,6 @@ describe('AttemptActivity · A7 · tramos de ejecución', () => {
     mount(() => attemptActivityPage(events.slice(3)));
     render(<AttemptActivity attemptId="t3-a2" coreModel={V1} />);
     await flush();
-    expect(screen.getAllByTestId('attempt-activity-group')[0].querySelector('h5').textContent).toContain('en curso');
+    expect(screen.getAllByTestId('attempt-activity-group')[0].querySelector('summary').textContent).toContain('en curso');
   });
 });

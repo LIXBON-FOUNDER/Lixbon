@@ -7,7 +7,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { FONT } from '../editor/TerminalPanel';
+import { FONT, TERMINAL_FONT_SIZE } from '../editor/TerminalPanel';
 import { currentXtermTheme } from '../editor/xtermThemes';
 import { watchTheme } from '../editor/themeMode';
 import { computePtySize, ptyCols } from '../lib/orchTermSize';

@@ -28,20 +28,28 @@ function ErrorNotice({ error, testId }) {
  * proveedor no la acepta, la petición sigue pendiente y se puede reintentar. Todo es texto, nunca HTML ni enlaces.
  */
 export function AttemptAnswer({ attemptId, onAnswered }) {
+  return <ProviderRequests key={attemptId} attemptId={attemptId} onAnswered={onAnswered} />;
+}
+
+function ProviderRequests({ attemptId, onAnswered }) {
   const [state, setState] = useState({ requests: null, live: true, error: null });
   const [drafts, setDrafts] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [failures, setFailures] = useState({});
   const [sent, setSent] = useState({});
   const alive = useRef(true);
+  const readEpoch = useRef(0);
+  const sending = useRef(false);
 
   const load = useCallback(async () => {
+    const epoch = ++readEpoch.current;
     try {
       const result = await pendingProviderRequests(attemptId);
-      if (!alive.current) return;
+      if (!alive.current || epoch !== readEpoch.current) return;
+      if (result?.attempt_id !== attemptId || !Array.isArray(result?.requests)) throw new Error('ade_command_invalid_response: peticiones de otro intento o respuesta inválida');
       setState({ requests: Array.isArray(result?.requests) ? result.requests : [], live: result?.live !== false, error: null });
     } catch (failure) {
-      if (alive.current) setState((current) => ({ ...current, error: describeCommandError(failure) }));
+      if (alive.current && epoch === readEpoch.current) setState((current) => ({ ...current, error: describeCommandError(failure) }));
     }
   }, [attemptId]);
 
@@ -54,6 +62,8 @@ export function AttemptAnswer({ attemptId, onAnswered }) {
 
   const send = async (request, answer, options) => {
     const id = request.request_id;
+    if (sending.current || sent[id] || !alive.current) return;
+    sending.current = true;
     setBusyId(id);
     setFailures((current) => ({ ...current, [id]: null }));
     try {
@@ -64,8 +74,9 @@ export function AttemptAnswer({ attemptId, onAnswered }) {
     } catch (failure) {
       if (alive.current) setFailures((current) => ({ ...current, [id]: describeCommandError(failure) }));
     } finally {
+      sending.current = false;
       if (alive.current) setBusyId(null);
-      load();
+      if (alive.current) load();
     }
   };
 
@@ -85,7 +96,7 @@ export function AttemptAnswer({ attemptId, onAnswered }) {
         const id = request.request_id;
         const isPermission = request.kind === 'permission';
         const draft = drafts[id] ?? '';
-        const busy = busyId === id;
+        const disabled = busyId !== null || Boolean(sent[id]) || Boolean(error) || !live;
         return (
           <section key={id} className="nat-answer__request" aria-label={`${KIND_LABEL[request.kind] ?? 'Petición'} del agente`} data-testid="attempt-answer-request" data-request-id={id} data-kind={request.kind}>
             <StatusLabel status={isPermission ? 'permission' : 'question'}>{isPermission ? 'Te pide permiso' : 'Te hizo una pregunta'}</StatusLabel>
@@ -102,8 +113,8 @@ export function AttemptAnswer({ attemptId, onAnswered }) {
             )}
             {isPermission ? (
               <span className="x-need-actions">
-                <ActionButton className="x-btn x-dan x-sm" disabled={busy} onClick={() => send(request, 'deny')} data-testid="attempt-answer-deny">Rechazar</ActionButton>
-                <ActionButton className="x-btn x-pri x-sm" disabled={busy} onClick={() => send(request, 'allow', { confirm: true })} data-testid="attempt-answer-allow">Permitir una vez</ActionButton>
+                <ActionButton className="x-btn x-dan x-sm" disabled={disabled} onClick={() => send(request, 'deny')} data-testid="attempt-answer-deny">Rechazar</ActionButton>
+                <ActionButton className="x-btn x-pri x-sm" disabled={disabled} onClick={() => send(request, 'allow', { confirm: true })} data-testid="attempt-answer-allow">Permitir una vez</ActionButton>
               </span>
             ) : (
               <>
@@ -114,12 +125,12 @@ export function AttemptAnswer({ attemptId, onAnswered }) {
                   rows={3}
                   maxLength={MAX_ANSWER_CHARS}
                   value={draft}
-                  disabled={busy}
+                  disabled={disabled}
                   onChange={(event) => setDrafts((current) => ({ ...current, [id]: event.target.value }))}
                   data-testid="attempt-answer-text"
                 />
                 <span className="x-need-actions">
-                  <ActionButton className="x-btn x-pri x-sm" disabled={busy || !draft.trim()} onClick={() => send(request, draft)} data-testid="attempt-answer-send">Responder</ActionButton>
+                  <ActionButton className="x-btn x-pri x-sm" disabled={disabled || !draft.trim()} onClick={() => send(request, draft)} data-testid="attempt-answer-send">Responder</ActionButton>
                 </span>
               </>
             )}

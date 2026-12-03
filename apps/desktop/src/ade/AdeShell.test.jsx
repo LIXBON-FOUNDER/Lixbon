@@ -6,6 +6,7 @@ import { useWorkbenchStore } from '../store/workbenchStore';
 
 vi.mock('./coreQueries', async (importOriginal) => ({ ...(await importOriginal()), queryAdeCore: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => ({ requests: [] })) }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock('../orch/AgentTerminal', () => ({ AgentTerminal: () => <div data-testid="agent-terminal" /> }));
 vi.mock('./AdeFilesPane', () => ({ AdeFilesPane: () => <div data-testid="ade-files" /> }));
 

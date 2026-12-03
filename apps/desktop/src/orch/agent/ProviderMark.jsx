@@ -1,5 +1,6 @@
 import { LogoMark, ClaudeMark, OpenAIMark } from '../../components/Logo';
 import { providerName } from './agentIdentity';
+import { BrandIcon } from '@lixbon/icons/brands';
 
 /** Logo real del proveedor (Claude, Codex con el de OpenAI, Lixbon); quien no tenga logo, su inicial.
     Con `working`, cada uno con su animación: Lixbon el rombo de luces (`mode`), Claude Code su

@@ -66,7 +66,7 @@ function readImage(file) {
   });
 }
 
-export function ChatInputBar() {
+export function ChatInputBar({ placeholder } = {}) {
   const draftKey = useSessionsStore((s) => s.activeKey);
   const draft = useDraftStore((s) => s.drafts[draftKey]) || EMPTY_DRAFT;
   const { text, images, mentions } = draft; // images: { name, dataUrl, base64 } · mentions: { name, path, rel }

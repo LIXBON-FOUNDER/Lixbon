@@ -7,6 +7,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 
 const PALETTES = {
+  // .x-sk/.x-ss/.x-sy/.x-sn/.x-sc del exportado IdeNuevoEditor.dc.html.
   dark: {
     // Más vivos que los del lienzo (2026-11-28): los de antes se veían apagados.
     comment: '#858585',

@@ -304,7 +304,6 @@ export const integrateAttempt = ({ attemptId, action, headCommit, squash = false
   attempt_id: attemptId,
   action,
   head_commit: headCommit,
-  ...(typeof coverageOverrideReason === 'string' && coverageOverrideReason.trim() ? { coverage_override_reason: coverageOverrideReason.trim(), coverage_override_digest: coverageOverrideDigest } : {}),
   confirm: true,
   ...(action === 'merge' && squash ? { squash: true } : {}),
   ...(action === 'merge' && typeof acceptMovedTarget === 'string' && acceptMovedTarget ? { accept_moved_target: acceptMovedTarget } : {}),

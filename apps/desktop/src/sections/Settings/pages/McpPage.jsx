@@ -14,6 +14,7 @@ import { BrandLogo, brandOf } from '../../../components/BrandLogo';
 import { Segmented } from '../../../components/Segmented';
 import { SpinRing } from '../../../components/Ring';
 import { StatusMark } from '../../Extensions/McpList';
+import { ServiceMark } from '../../../components/ServiceMark';
 import { PageHead } from '../SettingsParts';
 import { IconPlus, IconRefresh, IconTrash, IconPencil, IconEye, IconEyeOff, IconX, IconDownload } from '../../../components/Icons';
 

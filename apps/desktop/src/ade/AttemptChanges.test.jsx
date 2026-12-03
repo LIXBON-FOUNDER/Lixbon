@@ -34,7 +34,7 @@ function mountCore({ status = 'done', worktree = WORKTREE, review = () => ({ out
   });
   return calls;
 }
-const mount = () => render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreModel={V1} />);
+const mount = () => render(<AttemptDetail attemptId="t3-a1" taskId="t3" coreModel={V1} requestedTab={{ tab: 'changes' }} />);
 const sent = (calls, command) => calls.filter((c) => c.command === command).map((c) => c.payload);
 
 describe('A5 · cambios de la rama del intento', () => {

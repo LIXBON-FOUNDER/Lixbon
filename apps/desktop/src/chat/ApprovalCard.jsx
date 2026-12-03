@@ -2,6 +2,7 @@
 // el comando o el cambio exacto y tres respuestas: Permitir, Siempre en esta
 // conversación y Rechazar. Aparece sobre la caja de entrada mientras el turno espera.
 import { useChatStore } from '../store/chatStore';
+import { useAppStore } from '../store/appStore';
 import { StatusLabel } from '../components/StatusIcon';
 import { FileIcon } from '../editor/FileIcon';
 
@@ -19,6 +20,7 @@ const baseName = (p) => String(p || '').replace(/\\/g, '/').split('/').pop();
 export function ApprovalCard() {
   const pending = useChatStore((s) => s.pendingApproval);
   const resolveApproval = useChatStore((s) => s.resolveApproval);
+  const root = useAppStore((s) => s.workspaceRoot);
   if (!pending) return null;
 
   const { tool, args, change } = pending;
@@ -62,6 +64,11 @@ export function ApprovalCard() {
         >
           Siempre en esta conversación
         </button>
+        {isCommand && root && command && (
+          <button type="button" className="x-btn x-sm" onClick={() => resolveApproval('project')}>
+            Permitir en este proyecto
+          </button>
+        )}
         <button type="button" className="x-btn x-gho x-sm" onClick={() => resolveApproval('no')}>Rechazar</button>
       </span>
     </div>
