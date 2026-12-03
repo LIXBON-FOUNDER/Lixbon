@@ -17,6 +17,8 @@ mod host_ops;
 mod process_ownership;
 mod recovery;
 mod remote_session;
+#[cfg(feature = "headless")]
+mod runtime_relay;
 // Snapshot compacta para clientes ligeros (LXO-94).
 mod compact_snapshot;
 mod activity_format;

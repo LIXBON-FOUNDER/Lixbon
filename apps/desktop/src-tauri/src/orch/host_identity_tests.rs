@@ -210,6 +210,9 @@ fn una_firma_que_no_cuadra_una_hora_fuera_de_ventana_o_datos_malos_no_registran_
         let err = a.host_peer_register(&firma("par-x", &clave, &info("par"), ahora + desfase)).unwrap_err();
         assert!(err.starts_with("host_proof_expired"), "{err}");
     }
+    for marca in [i64::MIN, i64::MAX] {
+        assert!(a.host_peer_register(&firma("par-x", &clave, &info("par"), marca)).unwrap_err().starts_with("host_proof_expired"));
+    }
     assert_eq!(hosts(&a)["hosts"].as_array().unwrap().len(), 1, "solo el propio");
     assert_eq!(eventos_de_host(&a).len(), 1);
 }

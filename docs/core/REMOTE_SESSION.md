@@ -1,7 +1,7 @@
 # Sesión remota (LXO-184)
 
-Estado: contrato del Core y transporte del gateway. La conexión saliente de `lixbond` y la incorporación
-de las credenciales de los clientes a este transporte siguen pendientes.
+Estado: contrato del Core, transporte del gateway y conexión saliente experimental de `lixbond --foreground --relay`.
+El emparejado de los dispositivos clientes y la renovación autónoma de la sesión del daemon siguen pendientes.
 
 ## Qué resuelve
 
@@ -39,6 +39,17 @@ solicitudes pendientes y `runtime_timeout` (504) si no contesta dentro de 25 seg
 las solicitudes. En un timeout, el cliente conserva el `request_id` de la operación para consultar o reintentar
 según el contrato del Core. La conexión del host se renueva cada 15 minutos como máximo. Al igual que el relay
 existente, este registro de conexiones vive en una réplica del gateway.
+
+`lixbond --foreground --relay` usa el access vigente de la sesión local de Desktop, leído desde su ubicación
+existente. Lixbond puede reconectar mientras el access siga vigente. Desktop conserva la renovación del
+refresh y, al caducar el access, el daemon sigue ofreciendo su servidor local. El flag habilita la conexión
+saliente por WSS, con la clave de host fijada en el almacén seguro del SO.
+
+Los sobres JSON de la conexión son `{"op":"hello","device_token":"…","args":{…}}`,
+`{"op":"call","envelope":{…}}` y `{"op":"close","session_id":"…","session_secret":"…"}`.
+Lixbond responde con `{"ok":true,"data":…}` o `{"ok":false,"error":{"code":"…","message":"…"}}`.
+Las credenciales del sobre pertenecen al Core del destino. El Bearer que acepta el gateway autentica
+la cuenta de Lixbon para el transporte.
 
 ## `remote_hello`
 
