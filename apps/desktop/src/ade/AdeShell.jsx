@@ -65,7 +65,7 @@ export function AdeShell({ modeActive = true, leftOpen, rightOpen, drawerOpen, o
   const [attentionFocus, setAttentionFocus] = useState(null);
   const host = useWorkbenchStore((s) => s.adeHostId);
   const setHost = useWorkbenchStore((s) => s.setAdeHostId);
-  const hostDirectory = useHosts(active && side === 'hosts');
+  const hostDirectory = useHosts(active && (side === 'hosts' || side === 'files'));
   const [mapProject, setMapProject] = useState(null);
   const [navNotice, setNavNotice] = useState(null);
   // Comparar enseña en el lateral los archivos que tocan los intentos (tablero «Comparar»);
@@ -139,7 +139,7 @@ export function AdeShell({ modeActive = true, leftOpen, rightOpen, drawerOpen, o
 
   const leftPane = {
     work: <AdeWorkPane active={active} coreModel={coreModel} selection={selection} onSelect={select} onOpenAttention={() => openAttention()} onOpenMap={() => { setCreating(null); setTab('map'); }} onNewTask={() => { setCreating('task'); setTab('attempt'); }} />,
-    files: <AdeFilesPane project={project} selection={selection} active={active} />,
+    files: <AdeFilesPane project={project} selection={selection} active={active} directory={hostDirectory} hostId={host} onSelectHost={setHost} />,
     changes: <AdeChangesPane taskId={selection.taskId} active={active} />,
     hosts: <AdeHostsPane directory={hostDirectory} selected={host} onSelect={setHost} />,
     integrations: <AdeIntegrationsPane active={active} />,
