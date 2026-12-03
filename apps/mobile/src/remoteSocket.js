@@ -7,6 +7,7 @@
 const PING_MS = 20000;
 const IDLE_MS = 45000;
 const RESUME_PROBE_MS = 5000;
+const AUTH_TIMEOUT_MS = 12000;
 const BACKGROUND_KEEP_MS = 5 * 60 * 1000;
 const COMMAND_TIMEOUT_MS = 20000;
 const ATTEMPTS_BEFORE_UNSUPPORTED = 2;
@@ -21,6 +22,7 @@ export function openRemoteSocket({ base, getToken, sessionId, getSeq, onEvent, o
   let stopped = false;
   let everOpened = false;
   let failed = 0;
+  let rejectedToken = null;
   let backoff = 1000;
   let retryTimer = null;
   let backgroundTimer = null;
@@ -56,36 +58,52 @@ export function openRemoteSocket({ base, getToken, sessionId, getSeq, onEvent, o
 
   function afterClose(code) {
     if (stopped) return;
+    if (code === 4401) {
+      rejectedToken = link?.token ?? '';
+      flushPending({ ok: false, status: 401, detail: 'Sesión no autorizada' });
+      status('unauthorized');
+      scheduleRetry();
+      return;
+    }
     if (code === 4404 || code === 4410) {
       stopped = true;
-      flushPending('La sesión remota ya terminó');
+      flushPending({ ok: false, detail: 'La sesión remota ya terminó' });
       onEnded?.();
       return;
     }
     if (!everOpened && ++failed >= ATTEMPTS_BEFORE_UNSUPPORTED && onUnsupported) {
       stopped = true;
-      flushPending(null);
+      flushPending({ ok: false, retry: true });
       onUnsupported();
       return;
     }
     if (!foreground && code === 1000) return; // cierre voluntario en segundo plano
     status('reconnecting');
+    scheduleRetry();
+  }
+
+  function scheduleRetry() {
     clearTimeout(retryTimer);
     retryTimer = setTimeout(connect, backoff);
     backoff = Math.min(backoff * 2, 15000);
   }
 
-  function flushPending(detail) {
+  function flushPending(result) {
     for (const [rid, p] of pending) {
       clearTimeout(p.timer);
-      p.resolve(detail === null ? { ok: false, retry: true } : { ok: false, detail });
+      p.resolve(result);
       pending.delete(rid);
     }
   }
 
   function connect() {
-    if (stopped) return;
+    if (stopped || (link && !link.dead)) return;
     clearTimeout(retryTimer);
+    const token = getToken() || '';
+    if (rejectedToken !== null && (!token || token === rejectedToken)) {
+      if (foreground) scheduleRetry();
+      return;
+    }
     const url = `${base.replace(/^http/, 'ws')}/api/remote/sessions/${sessionId}/ws?from_seq=${getSeq()}`;
     let ws;
     try {
@@ -95,14 +113,24 @@ export function openRemoteSocket({ base, getToken, sessionId, getSeq, onEvent, o
       return;
     }
     socket = ws;
-    const me = { open: false, dead: false, ping: null, probe: null };
+    const me = { open: false, dead: false, ping: null, probe: null, token };
     link = me;
     status(everOpened ? 'reconnecting' : 'connecting');
 
     ws.onopen = () => {
       if (me.dead) return;
-      ws.send(JSON.stringify({ op: 'auth', token: getToken() }));
+      try {
+        ws.send(JSON.stringify({ op: 'auth', token: me.token }));
+      } catch {
+        drop();
+        return;
+      }
+      me.probe = setTimeout(() => drop(4008), AUTH_TIMEOUT_MS);
+    };
+
+    const authenticated = () => {
       me.open = true;
+      rejectedToken = null;
       everOpened = true;
       failed = 0;
       backoff = 1000;
@@ -124,15 +152,18 @@ export function openRemoteSocket({ base, getToken, sessionId, getSeq, onEvent, o
     };
     ws.onmessage = (e) => {
       if (me.dead) return;
-      lastIn = Date.now();
-      clearTimeout(me.probe);
       let ev;
       try {
         ev = JSON.parse(e.data);
       } catch {
         return;
       }
-      if (!ev || typeof ev !== 'object' || ev.type === 'ping' || ev.type === 'pong') return;
+      if (!ev || typeof ev !== 'object') return;
+      if (!me.open && ev.type !== 'channel_status') return;
+      clearTimeout(me.probe);
+      lastIn = Date.now();
+      if (!me.open) authenticated();
+      if (ev.type === 'ping' || ev.type === 'pong') return;
       if (ev.type === 'ack') {
         const p = pending.get(ev.rid);
         if (!p) return;
@@ -162,6 +193,7 @@ export function openRemoteSocket({ base, getToken, sessionId, getSeq, onEvent, o
         if (link && !link.dead) {
           link.dead = true;
           clearInterval(link.ping);
+          clearTimeout(link.probe);
           try {
             socket.close(1000);
           } catch {
@@ -194,6 +226,10 @@ export function openRemoteSocket({ base, getToken, sessionId, getSeq, onEvent, o
   return {
     send(command, { replay = true } = {}) {
       return new Promise((resolve) => {
+        if (rejectedToken !== null) {
+          resolve({ ok: false, status: 401, detail: 'Sesión no autorizada' });
+          return;
+        }
         if (stopped) {
           resolve({ ok: false, detail: 'La sesión remota ya terminó' });
           return;
@@ -218,7 +254,7 @@ export function openRemoteSocket({ base, getToken, sessionId, getSeq, onEvent, o
       sub?.remove();
       clearTimeout(retryTimer);
       clearTimeout(backgroundTimer);
-      flushPending('Sesión cerrada');
+      flushPending({ ok: false, detail: 'Sesión cerrada' });
       if (link && !link.dead) {
         link.dead = true;
         clearInterval(link.ping);

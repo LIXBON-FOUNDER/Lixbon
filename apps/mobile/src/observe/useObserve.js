@@ -81,7 +81,11 @@ export function useObserve({ sessions, active }) {
           setHostConnected(false);
         }
       },
-      onStatus: (status) => { if (socketRef.current === connection) setLink(status); },
+      onStatus: (status) => {
+        if (socketRef.current !== connection) return;
+        if (status !== 'open') setHostConnected(false);
+        setLink(status);
+      },
       onEnded: () => { if (socketRef.current === connection) setHostConnected(false); },
       appState: AppState,
     });
