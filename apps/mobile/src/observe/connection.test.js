@@ -157,9 +157,13 @@ describe('6 · qué IDE se supervisa', () => {
     assert.deepEqual(candidates.map((s) => s.id), ['b', 'a']);
   });
 
-  it('el elegido se mantiene aunque se desconecte; si desaparece, otro', () => {
+  it('el elegido se mantiene aunque se desconecte, termine o salga del listado', () => {
     assert.equal(pickHost([a, b], 'a').session.id, 'a');
-    assert.equal(pickHost([b], 'a').session.id, 'b');
+    assert.equal(pickHost([b], 'a').session, null);
+    const finished = pickHost([b, ended], 'z');
+    assert.equal(finished.session.id, 'z');
+    assert.equal(sessionOnline(finished.session), false);
+    assert.deepEqual(finished.candidates.map(({ id }) => id), ['b']);
     assert.equal(pickHost([], 'a').session, null);
     assert.equal(pickHost(undefined, null).session, null);
   });

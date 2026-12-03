@@ -33,6 +33,7 @@ export default function ConnectionBanner({ view, onRetry, hostLabel }) {
   const sync = view.lastSync ? ` Última sincronización: ${view.lastSync}.` : '';
   return (
     <View style={{ gap: 6 }}>
+      {hostLabel ? <Eyebrow>{hostLabel}</Eyebrow> : null}
       <Notice
         tone={tone}
         icon={view.kind === KIND.OFFLINE && ['host_offline', 'timeout'].includes(view.code) ? 'monitor-off' : ICON[view.kind]}
