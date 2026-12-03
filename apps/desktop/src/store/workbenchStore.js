@@ -105,6 +105,8 @@ export function readPersistedAdeSelection() {
 }
 
 const readOrchView = () => (read('lx_orch_view', 'ade') === 'ade' ? 'ade' : 'executions');
+const ADE_HOST_KEY = 'lx_ade_host';
+const normalizeAdeHost = (value) => typeof value === 'string' && value.trim() ? value : null;
 
 export const useWorkbenchStore = create((set, get) => ({
   mode: read('lx_mode', 'editor'),
@@ -112,6 +114,7 @@ export const useWorkbenchStore = create((set, get) => ({
   orchView: readOrchView(),
   // La selección observacional usa IDs Core y sobrevive al desmontaje de Orquestador.
   adeSelection: readPersistedAdeSelection(),
+  adeHostId: normalizeAdeHost(read(ADE_HOST_KEY, null)),
   adeDrawer: false,
   // Lateral del ADE que elige su barra de actividad: work | files | changes | hosts | integrations.
   adeSide: 'work',
@@ -201,6 +204,12 @@ export const useWorkbenchStore = create((set, get) => ({
     const adeSelection = normalizeAdeSelection(selection);
     write(ADE_SELECTION_STORAGE_KEY, { v: 2, ...adeSelection });
     set({ adeSelection });
+  },
+
+  setAdeHostId: (hostId) => {
+    const adeHostId = normalizeAdeHost(hostId);
+    write(ADE_HOST_KEY, adeHostId);
+    set({ adeHostId });
   },
 
   setJumpPaletteOpen: (open) => set({ jumpPaletteOpen: Boolean(open) }),

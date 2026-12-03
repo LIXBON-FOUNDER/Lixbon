@@ -47,7 +47,7 @@ function core({ model = 'task_attempt_v1' } = {}) {
 const shell = () => render(<AdeShell modeActive leftOpen rightOpen drawerOpen={false} />);
 
 beforeEach(() => {
-  useWorkbenchStore.setState({ adeSelection: { projectId: null, taskId: null, attemptId: null }, adeSide: 'work', mode: 'orch', orchView: 'ade', jumpPaletteOpen: false });
+  useWorkbenchStore.setState({ adeSelection: { projectId: null, taskId: null, attemptId: null }, adeHostId: null, adeSide: 'work', mode: 'orch', orchView: 'ade', jumpPaletteOpen: false });
 });
 afterEach(() => {
   cleanup();
@@ -125,6 +125,7 @@ describe('AdeShell · lateral', () => {
     expect(await screen.findByText(/host-local.*Identidad verificada/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Desktop-PC.*sin señal reciente/ }));
     expect(await screen.findByText(/host-pares.*Identidad verificada/)).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('lx_ade_host'))).toBe('host-pares');
     expect(screen.getByText('C:/lx · Ausente')).toBeTruthy();
     expect(screen.queryByText(/host-local.*Identidad verificada/)).toBeNull();
   });
