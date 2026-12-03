@@ -1,7 +1,7 @@
 # Sesión remota (LXO-184)
 
-Estado: **contrato del Core implementado y probado contra un relay simulado; sin transporte todavía.** El relay Python (`core/gateway`) y el
-conector de Desktop (`remoteCore.js`) son PRs siguientes; el daemon (rebanada 5 de `ADR_RUNTIME_PERSISTENTE.md`) será quien se conecte.
+Estado: contrato del Core y transporte del gateway. La conexión saliente de `lixbond` y la incorporación
+de las credenciales de los clientes a este transporte siguen pendientes.
 
 ## Qué resuelve
 
@@ -15,6 +15,30 @@ cliente ──► relay (gateway) ──► Core del host
                ▼                   └─ remote_close
           cola acotada · host offline = offline (no failed) · reconexión = hello nuevo + cursor de eventos
 ```
+
+## Transporte del gateway
+
+El cliente conoce el `host_id` y la huella SHA-256 hexadecimal de la clave Ed25519 que fijó al registrar el host.
+La ruta base para ambos es `/api/remote/runtimes/{host_id}/{fingerprint}`. Se usa el Bearer de dispositivo de Lixbon
+en HTTPS o WSS. El gateway particiona las rutas por cuenta y comprueba que el dispositivo del cliente y el del host
+sigan autorizados antes de cada envío.
+
+El host abre el WebSocket saliente `/host` con una sesión Desktop y recibe `{"v":1,"challenge":"…"}`.
+Responde en binario con la clave pública de 32 bytes seguida de la firma Ed25519 de 64 bytes. Los bytes firmados son
+`lixbon-runtime-relay-v1\n{host_id}\n{fingerprint}\n{challenge}` en ASCII y sin salto de línea final. La huella
+debe coincidir con la ruta. El gateway devuelve `{"v":1,"ready":true}` al registrar la conexión.
+
+El cliente entrega un sobre del Core como cuerpo de `POST /rpc`. El host recibe el mismo cuerpo por WebSocket con
+un identificador binario de correlación de 16 bytes al inicio. Devuelve ese identificador seguido del cuerpo de la
+respuesta, que el gateway entrega exclusivamente a la petición original. Los sobres viajan con TLS y permanecen
+en memoria mientras se entregan. El gateway se limita a autenticar, enrutar y acotar el transporte. La decisión
+sobre las consultas, comandos, eventos y sus credenciales pertenece al Core.
+
+El relay devuelve `host_offline` (409) si no hay conexión, `runtime_backpressure` (429) si el host ya tiene ocho
+solicitudes pendientes y `runtime_timeout` (504) si no contesta dentro de 25 segundos. No reenvía automáticamente
+las solicitudes. En un timeout, el cliente conserva el `request_id` de la operación para consultar o reintentar
+según el contrato del Core. La conexión del host se renueva cada 15 minutos como máximo. Al igual que el relay
+existente, este registro de conexiones vive en una réplica del gateway.
 
 ## `remote_hello`
 

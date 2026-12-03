@@ -70,8 +70,8 @@ export function connectionView({ core, link, hostConnected, hasHost = true, now 
     };
   }
   const status = core?.status;
-  if (status === STATUS.UNAUTHORIZED) {
-    return { ...base, kind: KIND.UNAUTHORIZED, tone: 'error', title: 'Sesión no autorizada', detail: 'Tu sesión caducó o ya no tiene acceso a este IDE. Vuelve a iniciar sesión y reintenta.', retry: true, canMutate: false };
+  if (status === STATUS.UNAUTHORIZED || link === 'unauthorized') {
+    return { ...base, code: 'unauthorized', kind: KIND.UNAUTHORIZED, tone: 'error', title: 'Sesión no autorizada', detail: 'Tu sesión caducó o ya no tiene acceso a este IDE. Vuelve a iniciar sesión y reintenta.', retry: link !== 'unauthorized', canMutate: false };
   }
   if (status === STATUS.VERSION_MISMATCH) {
     return {

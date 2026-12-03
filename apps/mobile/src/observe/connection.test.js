@@ -81,6 +81,14 @@ describe('3 · autorización y versión', () => {
     assert.equal(view({ link: 'reconnecting' }, { status: STATUS.UNAUTHORIZED }).kind, KIND.UNAUTHORIZED);
   });
 
+  it('si el gateway rechaza la sesión, muestra la última foto y desactiva las acciones', () => {
+    const v = view({ link: 'unauthorized', hostConnected: false });
+    assert.equal(v.kind, KIND.UNAUTHORIZED);
+    assert.equal(v.hasData, true);
+    assert.equal(v.canMutate, false);
+    assert.equal(v.code, 'unauthorized');
+  });
+
   for (const [reason, text] of [
     ['host_without_core_snapshot', /anterior a Supervisar/],
     ['unsupported_action', /actualiza Lixbon en el escritorio/],
