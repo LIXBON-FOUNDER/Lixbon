@@ -26,6 +26,13 @@ function core({ model = 'task_attempt_v1' } = {}) {
     switch (query) {
       case 'core_model': return { core_model: model, compat: [], queries: model === 'legacy' ? [] : ['task_list_v2', 'task_detail_v2', 'attempts_by_task', 'attempt_detail'] };
       case 'projects_overview': return { v: 1, filters: { archived: args.archived, machine: null }, total: 1, projects: [PROJECT], unassigned: {} };
+      case 'hosts_list': return {
+        self: 'host-local',
+        hosts: [
+          { host_id: 'host-local', label: 'Desktop-PC', availability: 'online', verified: true, last_seen: NOW, locations: [{ project_id: 'p1', path: 'C:/lx', state: 'ok' }] },
+          { host_id: 'host-pares', label: 'Desktop-PC', availability: 'stale', verified: true, last_seen: NOW - 1200000, locations: [{ project_id: 'p1', path: 'C:/lx', state: 'missing' }] },
+        ],
+      };
       case 'attention_list': return { v: 1, items: ATTENTION, next_cursor: null, has_more: false, limit: 100 };
       case 'task_list_v2': return { v: 2, core_model: 'task_attempt_v1', project_id: 'p1', next_cursor: null, items: [TASK] };
       case 'tasks_by_project': return { v: 1, project_id: 'p1', filters: { status: 'all' }, limit: 50, tasks: [{ id: 't1', title: 'Runtime de agentes', status: 'running', run_id: null, parent_id: null, root_id: 't1', provider: 'claude', model: null, branch: null, worktree: null, created_at: 1, updated_at: 2 }], has_more: false, next_cursor: null };
@@ -106,8 +113,19 @@ describe('AdeShell · lateral', () => {
     shell();
     await screen.findByText('Runtime de agentes');
     act(() => useWorkbenchStore.getState().showAdeSide('hosts'));
-    expect(await screen.findByText('Desktop-PC')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Desktop-PC.*este equipo/ })).toBeTruthy();
     act(() => useWorkbenchStore.getState().showAdeSide('files'));
     expect(screen.getByTestId('ade-files')).toBeTruthy();
+  });
+
+  it('distingue hosts con el mismo nombre y la misma ruta por su identidad', async () => {
+    core();
+    shell();
+    act(() => useWorkbenchStore.getState().showAdeSide('hosts'));
+    expect(await screen.findByText(/host-local.*Identidad verificada/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Desktop-PC.*sin señal reciente/ }));
+    expect(await screen.findByText(/host-pares.*Identidad verificada/)).toBeTruthy();
+    expect(screen.getByText('C:/lx · Ausente')).toBeTruthy();
+    expect(screen.queryByText(/host-local.*Identidad verificada/)).toBeNull();
   });
 });

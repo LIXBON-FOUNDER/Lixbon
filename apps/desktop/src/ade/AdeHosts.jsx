@@ -1,5 +1,5 @@
 // AdeHosts.jsx — Hosts e Integraciones del ADE (tableros «ADE · Hosts» e «ADE · Integraciones»).
-// Hosts: cada equipo donde viven los proyectos del Core (`projects_overview.locations`), con su
+// Hosts: cada equipo registrado por el Core (`hosts_list`), con su
 // icono real, y en el centro el elegido con lo que corre en él. Integraciones: GitHub (gh), los
 // servidores MCP y lo que se conecta desde la cuenta de Lixbon (Linear, Slack).
 import { useEffect, useMemo, useState } from 'react';
@@ -12,44 +12,49 @@ import { useWorkbenchStore } from '../store/workbenchStore';
 import { ghStatus } from '../lib/github';
 import { openExternal } from '../lib/tauri';
 import { ProviderMark } from '../orch/agent/ProviderMark';
-import { agentName, ago, attemptElapsed, attemptLetter, since, statusLook } from './adeView';
+import { agentName, attemptElapsed, attemptLetter, since, statusLook } from './adeView';
 
-const ONLINE_MS = 10 * 60 * 1000;
-
-/** Los hosts que conoce el Core: uno por máquina, con sus proyectos y cuándo se vio por última vez. */
 export function useHosts(active) {
+  const directory = useCoreQuery('hosts_list', {}, { enabled: active, pollMs: 15000 });
   const overview = useCoreQuery('projects_overview', { archived: 'exclude' }, { enabled: active, pollMs: 15000 });
-  const attention = useCoreQuery('attention_list', {}, { enabled: active, pollMs: 15000 });
-  return useMemo(() => {
-    const map = new Map();
-    for (const project of overview.data?.projects ?? []) {
-      for (const loc of project.locations ?? []) {
-        const name = loc.machine || 'Este equipo';
-        const host = map.get(name) ?? { name, projects: [], lastSeen: null, local: !loc.machine, attention: 0 };
-        host.projects.push({ ...project, path: loc.path });
-        if (Number.isFinite(loc.last_seen_ms)) host.lastSeen = Math.max(host.lastSeen ?? 0, loc.last_seen_ms);
-        map.set(name, host);
+  const hosts = useMemo(() => {
+    const projects = new Map((overview.data?.projects ?? []).map((project) => [project.id, project.name]));
+    return (directory.data?.hosts ?? []).map((entry) => {
+      const byId = new Map();
+      for (const location of entry.locations) {
+        const id = location.project_id;
+        const project = byId.get(id) ?? { id, name: projects.get(id) ?? id, locations: [] };
+        project.locations.push(location);
+        byId.set(id, project);
       }
-    }
-    for (const item of attention.data?.items ?? []) {
-      for (const host of map.values()) if (host.projects.some((p) => p.id === item.project_id)) host.attention += 1;
-    }
-    return { hosts: [...map.values()], loading: overview.status === 'loading', error: overview.error && !overview.data };
-  }, [overview.data, overview.status, overview.error, attention.data]);
+      return {
+        id: entry.host_id,
+        name: entry.label,
+        version: entry.app_version,
+        os: entry.os,
+        arch: entry.arch,
+        availability: entry.availability,
+        local: directory.data.self === entry.host_id,
+        lastSeen: entry.last_seen,
+        verified: entry.verified,
+        projects: [...byId.values()],
+      };
+    });
+  }, [directory.data, overview.data]);
+  return { hosts, loading: directory.status === 'loading', error: directory.error, retry: directory.retry };
 }
 
-export const isOnline = (host, now) => !(host.lastSeen && now - host.lastSeen > ONLINE_MS);
-
-function hostState(host, now) {
-  if (host.attention > 0) return { kind: 'need', line: host.attention === 1 ? '1 espera tu decisión' : `${host.attention} esperan tu decisión` };
-  if (host.lastSeen && now - host.lastSeen > ONLINE_MS) return { kind: 'offline', line: `sin conexión desde hace ${ago(host.lastSeen, now)}` };
-  return { kind: 'ok', line: host.local ? 'este equipo' : 'conectado' };
+function hostState(host) {
+  if (host.availability === 'stale') return { kind: 'offline', line: 'sin señal reciente' };
+  return { kind: 'ok', line: host.local ? 'este equipo' : 'en línea' };
 }
 
-export function AdeHostsPane({ active, selected, onSelect }) {
-  const { hosts, loading, error } = useHosts(active);
-  const now = Date.now();
-  useEffect(() => { if (!selected && hosts[0]) onSelect(hosts[0].name); }, [selected, hosts, onSelect]);
+export function AdeHostsPane({ directory, selected, onSelect }) {
+  const { hosts, loading, error, retry } = directory;
+  const defaultHost = hosts.find((host) => host.local) ?? hosts[0];
+  useEffect(() => {
+    if (!selected && defaultHost) onSelect(defaultHost.id);
+  }, [selected, defaultHost, onSelect]);
   return (
     <>
       <div className="x-ph">
@@ -58,13 +63,13 @@ export function AdeHostsPane({ active, selected, onSelect }) {
       </div>
       <div className="x-pane-scroll">
         {loading && <p className="x-dock-note">Buscando hosts…</p>}
-        {error && <p className="x-dock-note">No se pudieron leer los hosts del Core.</p>}
+        {error && <p role="status" className="x-dock-note">{hosts.length ? 'Última lista conocida. ' : ''}{error} <button type="button" className="x-btn x-sm" onClick={retry}>Reintentar</button></p>}
         {!loading && !error && hosts.length === 0 && <p className="x-dock-note">El Core aún no conoce ningún host: abre un proyecto para registrar este equipo.</p>}
         {hosts.map((host) => {
-          const state = hostState(host, now);
+          const state = hostState(host);
           return (
-            <button key={host.name} type="button" className={`x-row2 x-row2-btn ${selected === host.name ? 'on' : ''}`} onClick={() => onSelect(host.name)}>
-              <span className={`x-st x-st-${state.kind === 'need' ? 'need' : state.kind === 'offline' ? 'halt' : 'ok'}`}>
+            <button key={host.id} type="button" aria-pressed={selected === host.id} className={`x-row2 x-row2-btn ${selected === host.id ? 'on' : ''}`} onClick={() => onSelect(host.id)}>
+              <span className={`x-st x-st-${state.kind === 'offline' ? 'halt' : 'ok'}`}>
                 <HostIcon kind={host.local && state.kind === 'ok' ? 'desktop' : 'server'} state={state.kind === 'ok' ? undefined : state.kind} size={16} />
               </span>
               <span className="x-row2-t">
@@ -86,7 +91,7 @@ function HostAttempt({ task, projectId, host, active, onOpenTask }) {
   const attempt = current && detail.data?.attempt?.id === current.id ? detail.data.attempt : null;
   if (!attempt) return null;
   const machine = attempt.worktree?.machine ?? null;
-  if (machine ? machine !== host.name : !host.local) return null;
+  if (machine ? machine !== host.id : !host.local) return null;
   const look = statusLook(attempt.status);
   const time = attemptElapsed(attempt);
   const when = time?.running ? time.text : attempt.ended_at ? `terminado ${since(attempt.ended_at)}` : null;
@@ -106,42 +111,38 @@ function HostProject({ project, host, active, onOpenTask }) {
   ));
 }
 
-export function AdeHostDetail({ active, name, onOpenAttention, onOpenTask }) {
-  const { hosts } = useHosts(active);
-  const host = hosts.find((h) => h.name === name) ?? null;
-  const attention = useCoreQuery('attention_list', {}, { enabled: active && Boolean(host), pollMs: 15000 });
+export function AdeHostDetail({ active, hostId, directory, onOpenTask }) {
+  const host = directory.hosts.find(({ id }) => id === hostId);
   if (!host) return <div className="ade-center-note"><p className="x-dock-note">Elige un host a la izquierda.</p></div>;
-  const ids = new Set(host.projects.map((p) => p.id));
-  const waiting = (attention.data?.items ?? []).filter((i) => ids.has(i.project_id));
-  const activeTasks = host.projects.reduce((s, p) => s + (p.counts?.active ?? 0), 0);
-  const totalTasks = host.projects.reduce((s, p) => s + (p.counts?.tasks ?? 0), 0);
+  const locationCount = host.projects.reduce((total, project) => total + project.locations.length, 0);
+  const state = hostState(host);
   return (
     <div className="ade-host">
-      <div className="x-ph ade-host-h"><span className="t ade-h1">{host.name}</span></div>
+      <div className="x-ph ade-host-h">
+        <span className="t ade-h1">{host.name}</span>
+        <button type="button" className="x-btn x-sm" onClick={directory.retry}>Actualizar</button>
+      </div>
       <div className="ade-host-b">
-        <span className="ds-cap">{[host.local ? 'Este equipo' : null, host.lastSeen ? `Visto por el Core ${since(host.lastSeen)}` : null, host.projects.length === 1 ? '1 proyecto' : `${host.projects.length} proyectos`].filter(Boolean).join(' · ')}</span>
-        {waiting.length > 0 && (
-          <div className="c-aviso c-aviso--warn ade-aviso">
-            <span className="ic"><StatusIcon status="permission" size={18} /></span>
-            <span>{waiting.length === 1 ? 'Un intento en este host espera tu decisión' : `${waiting.length} intentos en este host esperan tu decisión`}</span>
-            <span className="a"><button type="button" className="x-btn x-sm" onClick={() => onOpenAttention(waiting[0].target_id)}>Ver en Atención</button></span>
-          </div>
-        )}
+        <span className="ds-cap">{[
+          host.id, host.verified ? 'Identidad verificada' : 'Identidad sin verificar',
+          [host.os, host.arch].filter(Boolean).join(' '), host.version,
+          host.lastSeen ? `Visto por el Core ${since(host.lastSeen)}` : null,
+        ].filter(Boolean).join(' · ')}</span>
         <div className="ade-stats">
           <div className="x-stat"><span className="ds-cap">Proyectos</span><b>{host.projects.length}</b></div>
-          <div className="x-stat"><span className="ds-cap">Tareas en marcha</span><b>{activeTasks}</b><span className="ds-cap">de {totalTasks}</span></div>
-          <div className="x-stat"><span className="ds-cap">Esperan tu decisión</span><b>{waiting.length}</b></div>
+          <div className="x-stat"><span className="ds-cap">Ubicaciones</span><b>{locationCount}</b></div>
+          <div className="x-stat"><span className="ds-cap">Estado</span><b>{state.line}</b></div>
         </div>
         <div className="ade-host-list">
           <span className="ds-cap">En este host</span>
-          {host.projects.map((p) => (
-            <div key={p.id} className="x-row ade-host-row">
+          {host.projects.flatMap((project) => project.locations.map((location) => (
+            <div key={JSON.stringify([project.id, location.path])} className="x-row ade-host-row">
               <Icono nombre="carpeta" size={16} />
-              <span className="x-tx">{p.name}</span>
-              <span className="x-r ade-mono-cap">{p.path}</span>
+              <span className="x-tx">{project.name}</span>
+              <span className="x-r ade-mono-cap">{location.path}{location.state === 'missing' ? ' · Ausente' : ''}</span>
             </div>
-          ))}
-          {host.projects.map((p) => <HostProject key={`t-${p.id}`} project={p} host={host} active={active} onOpenTask={onOpenTask} />)}
+          )))}
+          {host.projects.map((project) => <HostProject key={project.id} project={project} host={host} active={active} onOpenTask={onOpenTask} />)}
         </div>
       </div>
     </div>

@@ -25,7 +25,7 @@ import { AdeInspector } from './AdeInspector';
 import { AdeAttention } from './AdeAttention';
 import { AdeCompare, AdeChangesPane } from './AdeCompare';
 import { AdeMap } from './AdeMap';
-import { AdeHostsPane, AdeHostDetail, AdeIntegrationsPane } from './AdeHosts';
+import { AdeHostsPane, AdeHostDetail, AdeIntegrationsPane, useHosts } from './AdeHosts';
 import { AdeNewWork } from './AdeNewWork';
 import { taskIdOfAttempt } from './adeView';
 import './ade.css';
@@ -64,6 +64,7 @@ export function AdeShell({ modeActive = true, leftOpen, rightOpen, drawerOpen, o
   const [creating, setCreating] = useState(null); // null | 'task' | 'attempt'
   const [attentionFocus, setAttentionFocus] = useState(null);
   const [host, setHost] = useState(null);
+  const hostDirectory = useHosts(active && side === 'hosts');
   const [mapProject, setMapProject] = useState(null);
   const [navNotice, setNavNotice] = useState(null);
   // Comparar enseña en el lateral los archivos que tocan los intentos (tablero «Comparar»);
@@ -139,7 +140,7 @@ export function AdeShell({ modeActive = true, leftOpen, rightOpen, drawerOpen, o
     work: <AdeWorkPane active={active} coreModel={coreModel} selection={selection} onSelect={select} onOpenAttention={() => openAttention()} onOpenMap={() => { setCreating(null); setTab('map'); }} onNewTask={() => { setCreating('task'); setTab('attempt'); }} />,
     files: <AdeFilesPane project={project} selection={selection} active={active} />,
     changes: <AdeChangesPane taskId={selection.taskId} active={active} />,
-    hosts: <AdeHostsPane active={active} selected={host} onSelect={setHost} />,
+    hosts: <AdeHostsPane directory={hostDirectory} selected={host} onSelect={setHost} />,
     integrations: <AdeIntegrationsPane active={active} />,
   }[side] ?? null;
 
@@ -158,8 +159,8 @@ export function AdeShell({ modeActive = true, leftOpen, rightOpen, drawerOpen, o
     center = (
       <AdeHostDetail
         active={active}
-        name={host}
-        onOpenAttention={(id) => openAttention(id)}
+        hostId={host}
+        directory={hostDirectory}
         onOpenTask={(taskId, projectId) => { useWorkbenchStore.getState().showAdeSide('work'); openTask(taskId, projectId); }}
       />
     );

@@ -49,7 +49,7 @@ function coreArgs(query, args) {
     }
     return { projectId: args.project_id, probe: args.probe ?? true };
   }
-  if (query === 'core_model') return {};
+  if (query === 'core_model' || query === 'hosts_list') return {};
   if (query === 'provider_capabilities') return { refresh: args.refresh === true };
   if (query === 'usage_report') return { refresh: args.refresh === true };
   if (query === 'task_list_v2') return { projectId: args.project_id, cursor: args.cursor ?? null };
@@ -77,6 +77,7 @@ function isEmptyResult(query, data) {
   // viva sin foto y sin estado.
   if (!data || typeof data !== 'object') return false;
   return (query === 'projects_overview' && Array.isArray(data.projects) && data.projects.length === 0)
+    || (query === 'hosts_list' && Array.isArray(data.hosts) && data.hosts.length === 0)
     || (query === 'attention_list' && Array.isArray(data.items) && data.items.length === 0)
     || (query === 'activity_list' && Array.isArray(data.items) && data.items.length === 0)
     || (query === 'tasks_by_project' && Array.isArray(data.tasks) && data.tasks.length === 0);
