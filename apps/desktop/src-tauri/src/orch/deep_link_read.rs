@@ -236,12 +236,14 @@ pub(super) fn project_workspace(core: &Core, caller: &Caller, context: Option<&M
         Some(Value::String(f)) => { deep_link::check_file(f).map_err(LinkError::into_rpc)?; Some(f.as_str()) },
         _ => return Err(invalid("file debe ser texto")),
     };
-    let location = with_model(core, |s| {
+    // Projects y sus ubicaciones existen también antes del corte Task/Attempt.
+    let location = core.storage.read_store(|s| -> StoreResult<_> {
         if s.project(project)?.is_none() { return Ok(Err(not_found("el Project no existe").into_rpc())); }
         let me = super::projects::machine_id_read(s)?;
         let local = s.project_locations(Some(project))?.into_iter().find(|l| Some(&l.machine) == me.as_ref() && l.primary);
         Ok(local.ok_or_else(|| LinkError::new(LinkCode::HostUnavailable, "el Project no tiene ubicación primaria local").into_rpc()))
-    })?;
+    }).ok_or("model_unavailable: el almacén no está abierto")?
+        .map_err(|e| format!("model_unavailable: {e}"))??;
     let root = std::fs::canonicalize(location.path).map_err(|_| not_found("la ubicación no está disponible").into_rpc())?;
     let path = file.map(|f| {
         let p = std::fs::canonicalize(root.join(f)).map_err(|_| not_found("el archivo no está disponible").into_rpc())?;
