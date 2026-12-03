@@ -46,6 +46,7 @@ fn el_servidor_de_lxo_no_conoce_la_integracion() {
 
 /// Invoca orch_integrate por el IPC de Tauri (MockRuntime), con el JSON que
 /// mandaría la webview, para comprobar cómo llegan los argumentos.
+#[cfg(feature = "desktop")]
 #[test]
 fn la_webview_envia_accept_moved_target_en_snake_case() {
     use tauri::ipc::{CallbackFn, InvokeBody};
@@ -140,6 +141,7 @@ fn revisar_y_diff_de_revision_no_llegan_por_orch_call_ni_http() {
 }
 
 /// orch_task_diff y orch_review_task por el IPC de Tauri, en snake_case.
+#[cfg(feature = "desktop")]
 #[test]
 fn la_webview_envia_task_id_y_head_commit_en_snake_case() {
     use tauri::ipc::{CallbackFn, InvokeBody};

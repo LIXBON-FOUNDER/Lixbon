@@ -264,7 +264,9 @@ mod providers;
 mod codex_session;
 mod codex_term;
 
+#[cfg(feature = "desktop")]
 pub use codex_session::SessionInfo as CodexSessionInfo;
+#[cfg(feature = "desktop")]
 pub use codex_term::{CodexTerms, Listed as CodexTermListed};
 mod delivery;
 mod git;
@@ -282,9 +284,14 @@ mod server;
 pub(crate) mod skill;
 pub mod state;
 mod args;
+#[cfg(feature = "desktop")]
 mod commands;
 mod fsio;
 mod host;
+#[cfg(feature = "headless")]
+mod headless;
+#[cfg(feature = "headless")]
+pub use headless::run_headless;
 mod lifecycle;
 mod mutation;
 #[cfg(test)]
@@ -295,6 +302,7 @@ mod snapshot;
 mod spawn;
 mod store_boot;
 mod taskfile;
+#[cfg(feature = "desktop")]
 mod tauri_host;
 mod term_events;
 #[cfg(test)]
@@ -456,8 +464,10 @@ impl Default for Orch {
 }
 
 
+#[cfg(feature = "desktop")]
 pub use commands::*;
 pub use fsio::{lxo_path, random_token};
+#[cfg(feature = "desktop")]
 pub use tauri_host::TauriHost;
 use args::{b, kinds, n, s};
 use fsio::{core_dir, data_dir, discovery_file, read_json, write_json, write_private_json};

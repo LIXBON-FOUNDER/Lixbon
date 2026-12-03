@@ -36,6 +36,12 @@ fn embed_store_migrations() {
 
 fn main() {
     embed_store_migrations();
+    #[cfg(feature = "desktop")]
+    build_desktop();
+}
+
+#[cfg(feature = "desktop")]
+fn build_desktop() {
     // En Windows el manifiesto (Common Controls v6) no lo pone tauri-build como
     // recurso, sino el enlazador en todo ejecutable del paquete: así lo llevan
     // la app y también los binarios de `cargo test`, que con el feature `test`
