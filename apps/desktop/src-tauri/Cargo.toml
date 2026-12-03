@@ -36,7 +36,7 @@ desktop = [
     "dep:tauri-plugin-single-instance", "dep:tauri-plugin-store", "dep:tauri-plugin-updater",
     "dep:trash", "dep:zip",
 ]
-headless = ["dep:tokio"]
+headless = ["dep:dirs", "dep:futures-util", "dep:rustls", "dep:tokio", "dep:tokio-tungstenite", "dep:url"]
 
 [build-dependencies]
 tauri-build = { optional = true, version = "2", features = [] }
@@ -76,7 +76,12 @@ ring = "0.17"
 # Borra de memoria los secretos del almacén seguro al soltarlos (ya compilado
 # como dependencia de keyring).
 zeroize = "1"
-tokio = { version = "1", features = ["macros", "rt", "signal"], optional = true }
+dirs = { version = "6", optional = true }
+futures-util = { version = "0.3", features = ["sink"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+tokio = { version = "1", features = ["macros", "rt", "signal", "sync", "time"], optional = true }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"], optional = true }
+url = { version = "2", optional = true }
 
 # Windows Credential Manager para guardar la API key cifrada (DPAPI) en vez
 # de en claro en el JSON de settings. Solo Windows: en otros SO el frontend

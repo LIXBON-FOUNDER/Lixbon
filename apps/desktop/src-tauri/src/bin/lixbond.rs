@@ -1,22 +1,23 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let mut args = std::env::args_os().skip(1);
-    match (args.next().as_deref().and_then(|arg| arg.to_str()), args.next()) {
-        (Some("--foreground"), None) => match app_lixbon_lib::run_headless() {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let foreground = args.first().is_some_and(|arg| arg == "--foreground");
+    let relay = args.len() == 2 && args[1] == "--relay";
+    if foreground && (args.len() == 1 || relay) {
+        return match app_lixbon_lib::run_headless(relay) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("lixbond: {error}");
                 ExitCode::FAILURE
             }
-        },
-        (Some("--help" | "-h"), None) => {
-            println!("Uso: lixbond --foreground");
-            ExitCode::SUCCESS
-        }
-        _ => {
-            eprintln!("Uso: lixbond --foreground");
-            ExitCode::from(2)
-        }
+        };
     }
+    let usage = "Uso: lixbond --foreground [--relay]";
+    if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
+        println!("{usage}");
+        return ExitCode::SUCCESS;
+    }
+    eprintln!("{usage}");
+    ExitCode::from(2)
 }

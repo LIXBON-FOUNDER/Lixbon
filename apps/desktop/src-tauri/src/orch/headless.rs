@@ -24,20 +24,20 @@ impl Host for HeadlessHost {
     }
 }
 
-pub fn run_headless() -> Result<(), String> {
+pub fn run_headless(relay: bool) -> Result<(), String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| format!("no se pudo preparar el apagado: {error}"))?;
-    runtime.block_on(run_with_signals())
+    runtime.block_on(run_with_signals(relay))
 }
 
 #[cfg(unix)]
-async fn run_with_signals() -> Result<(), String> {
+async fn run_with_signals(relay: bool) -> Result<(), String> {
     use tokio::signal::unix::{signal, SignalKind};
     let mut interrupt = signal(SignalKind::interrupt()).map_err(|error| error.to_string())?;
     let mut terminate = signal(SignalKind::terminate()).map_err(|error| error.to_string())?;
-    run_until(async {
+    run_until(relay, async {
         tokio::select! {
             _ = interrupt.recv() => {},
             _ = terminate.recv() => {},
@@ -47,15 +47,15 @@ async fn run_with_signals() -> Result<(), String> {
 }
 
 #[cfg(windows)]
-async fn run_with_signals() -> Result<(), String> {
+async fn run_with_signals(relay: bool) -> Result<(), String> {
     let mut interrupt = tokio::signal::windows::ctrl_c().map_err(|error| error.to_string())?;
-    run_until(async {
+    run_until(relay, async {
         interrupt.recv().await;
     })
     .await
 }
 
-async fn run_until(stop: impl Future<Output = ()>) -> Result<(), String> {
+async fn run_until(relay: bool, stop: impl Future<Output = ()>) -> Result<(), String> {
     let core = Orch::default().0;
     core.init(Arc::new(HeadlessHost))?;
     if !core.settings().enabled {
@@ -66,7 +66,13 @@ async fn run_until(stop: impl Future<Output = ()>) -> Result<(), String> {
         return Err(error);
     }
     eprintln!("lixbond: Core disponible para clientes locales");
+    let (signal, listener) = tokio::sync::watch::channel(false);
+    let connection = relay.then(|| tokio::spawn(super::runtime_relay::run(core.clone(), listener)));
     stop.await;
+    if let Some(connection) = connection {
+        let _ = signal.send(true);
+        let _ = connection.await;
+    }
     core.shutdown();
     Ok(())
 }

@@ -226,21 +226,27 @@ impl Core {
 
     /// La prueba que este host le da a otro para que lo registre. Falla si no tiene clave (sin almacén seguro): no puede probar quién es.
     pub(super) fn host_proof_issue_with(&self, secrets: &dyn SecretStore) -> Result<HostProof, String> {
+        let (me, key) = self.host_signing_key(secrets)?;
+        let public_key = to_hex(key.public_key().as_ref());
+        let info = HostInfo { label: me.label, os: me.os.unwrap_or_default(), arch: me.arch.unwrap_or_default(), app_version: me.app_version.unwrap_or_default(), capabilities: me.capabilities };
+        let issued_at = now_ms() as i64;
+        let signature = to_hex(key.sign(&proof_message(&me.host_id, &public_key, &info, issued_at)).as_ref());
+        Ok(HostProof { host_id: me.host_id, public_key, info, issued_at, signature })
+    }
+
+    pub(super) fn host_signing_key(&self, secrets: &dyn SecretStore) -> Result<(HostRow, Ed25519KeyPair), String> {
         let me = self
             .storage
             .read_store(|st| st.host_self())
             .ok_or("host_store_failed: el Core no tiene almacén abierto")?
             .map_err(store_error)?
             .ok_or("host_unknown: este Core todavía no tiene identidad de host")?;
-        let public_key = me.public_key.clone().ok_or("host_unverified: este host no tiene clave (¿almacén seguro no disponible?) y no puede probar quién es")?;
+        let public_key = me.public_key.as_deref().ok_or("host_unverified: este host no tiene clave (¿almacén seguro no disponible?) y no puede probar quién es")?;
         let key = key_ref(&me.host_id).and_then(|r| load_key(secrets, &r)).ok_or("host_unverified: la clave de este host no está en el almacén seguro")?;
         if to_hex(key.public_key().as_ref()) != public_key {
             return Err("host_unverified: la clave del almacén seguro no es la fijada para este host".into());
         }
-        let info = HostInfo { label: me.label, os: me.os.unwrap_or_default(), arch: me.arch.unwrap_or_default(), app_version: me.app_version.unwrap_or_default(), capabilities: me.capabilities };
-        let issued_at = now_ms() as i64;
-        let signature = to_hex(key.sign(&proof_message(&me.host_id, &public_key, &info, issued_at)).as_ref());
-        Ok(HostProof { host_id: me.host_id, public_key, info, issued_at, signature })
+        Ok((me, key))
     }
 
     /// Registra (o refresca) un host PAR a partir de su prueba de posesión. NO autentica el canal: quien llama (el gateway, LXO-184) ya lo hizo.
@@ -251,7 +257,7 @@ impl Core {
         self.require_hosts_writable()?;
         verify_signature(proof)?;
         let now = now_ms() as i64;
-        if (now - proof.issued_at).abs() > PROOF_WINDOW_MS {
+        if now.abs_diff(proof.issued_at) > PROOF_WINDOW_MS as u64 {
             return Err("host_proof_expired: la hora de la prueba está fuera de la ventana permitida".into());
         }
         let event = registered_event(&proof.host_id, false, true, now)?;
