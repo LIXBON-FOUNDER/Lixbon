@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { getCommand, runCommand } from '../lib/commands';
 import { chordForCommand, prettyChord } from '../lib/keymap';
 import { LogoMark } from '../components/Logo';
-import { IconChevronDown, IconChevronRight } from '../components/Icons';
+import { IconChevronRight } from '../components/Icons';
 
 const MENUS = [
   { label: 'Archivo', items: ['file.newFile', 'file.newFolder', '-', 'chat.openWorkspace', '-', 'file.save', 'file.saveAll', 'file.close', '-', 'chat.saveMarkdown', '-', 'workbench.openSettings'] },
@@ -101,14 +101,15 @@ export function AppMenu() {
     <>
       <button
         ref={btnRef}
-        className={`titlebar__brand appmenu__btn ${open ? 'is-open' : ''}`}
+        type="button"
+        className={`x-ib x-logo ${open ? 'on' : ''}`}
         onClick={() => { setActive(0); setOpen((v) => !v); }}
         title="Menú (Alt)"
-        aria-label="Menú (Alt)"
+        aria-label="Menú de Lixbon"
+        aria-haspopup="menu"
+        aria-expanded={open}
       >
         <LogoMark size={18} />
-        <span className="titlebar__word">lixbon</span>
-        <IconChevronDown size={12} className="appmenu__chev" />
       </button>
       {open && pos && createPortal(
         <div className="appmenu" ref={popRef} style={pos} role="menu">

@@ -5,96 +5,15 @@
    ├──┴────────────┴──────────────────────┴───────────┤
    │ StatusBar                                        │
    └──────────────────────────────────────────────────┘
-*/
-
-/* ── Marco de la app (ventana sin decoraciones del SO) ───────────────── */
-
-.app-frame {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-
-.app-frame__body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.app-frame__body > * {
-  flex: 1;
-  min-height: 0;
-}/* ── Barra de título propia ──────────────────────────────────────────── */
+*//* ── Barra de título propia ──────────────────────────────────────────── */
 /* ── Control remoto activo (sesión por QR) ────────────────────────────── */
 /* ── Interruptor de tema (sol/luna) ───────────────────────────────────── */
-
 
 /* ── Lixbon Team ──────────────────────────────────────────────────────── */
 
 .team {
   position: relative;
   flex-shrink: 0;
-}
-
-.team__btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 14px 5px 6px;
-  border-radius: var(--radius);
-  background: var(--bg-secondary);
-  color: var(--ink);
-  font-size: var(--text-meta, 12.5px);
-  font-weight: var(--weight-title, 600);
-  max-width: 220px;
-  transition: background 0.15s ease, transform 0.1s ease;
-}
-
-.team__btn:active { transform: scale(0.97); }
-
-.team__btn:hover, .team__btn.is-open {
-  background: var(--bg-tertiary);
-  font-weight: var(--weight-title, 700);
-}
-
-.team__stack {
-  display: flex;
-  align-items: center;
-  color: var(--ink-soft);
-}
-
-.team__stack-item {
-  position: relative;
-  margin-right: -8px;
-}
-
-.team__stack-avatar {
-  outline: 2px solid var(--bg-secondary);
-}
-
-.team__btn:hover .team__stack-avatar,
-.team__btn.is-open .team__stack-avatar {
-  outline-color: var(--bg-tertiary);
-}
-
-.team__stack-dot {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius);
-  background: var(--good);
-  outline: 1.5px solid var(--bg-secondary);
-  animation: team-dot-pulse 2.2s ease-in-out infinite;
-}
-
-.team__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .team__menu {
@@ -122,13 +41,13 @@
 }
 
 .team__menu-title {
-  font-size: var(--text-meta, 13px);
-  font-weight: var(--weight-title, 700);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .team__conn {
-  font-size: var(--text-meta, 11px);
-  color: var(--ink-soft);
+  font-size: 13px;
+  color: var(--ink-muted);
 }
 
 .team__conn.is-on::before {
@@ -190,16 +109,16 @@
 }
 
 .team__member-name {
-  font-size: var(--text-meta, 12.5px);
-  font-weight: var(--weight-title, 600);
+  font-size: 13px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .team__member-status {
-  font-size: var(--text-meta, 11px);
-  color: var(--ink-soft);
+  font-size: 13px;
+  color: var(--ink-muted);
 }
 
 .team__invite {
@@ -225,9 +144,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-meta, 12px);
-  font-weight: var(--weight-title, 600);
-  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-muted);
 }
 
 /* La foto es el propio botón: al pasar el ratón se oscurece y sale la cámara. */
@@ -282,8 +201,8 @@
   align-self: flex-start;
   margin-top: 4px;
   padding: 0;
-  font-size: var(--text-meta, 11.5px);
-  color: var(--ink-soft);
+  font-size: 13px;
+  color: var(--ink-muted);
   background: none;
   border: none;
   cursor: pointer;
@@ -296,7 +215,7 @@
 
 .account__error {
   margin: 0 0 8px;
-  font-size: var(--text-meta, 12px);
+  font-size: 13px;
   color: var(--danger);
   line-height: 1.4;
 }
@@ -318,7 +237,7 @@
   align-items: center;
   gap: 8px;
   padding: 7px 12px;
-  font-size: var(--text-meta, 13px);
+  font-size: 15px;
   border-radius: var(--radius);
   text-align: left;
   color: var(--ink);
@@ -373,7 +292,7 @@
   gap: 10px;
   padding: 12px 16px;
   background: var(--bg-secondary);
-  color: var(--ink-soft);
+  color: var(--ink-muted);
   flex-shrink: 0;
 }
 
@@ -383,7 +302,7 @@
   border: none;
   outline: none;
   background: transparent;
-  font-size: var(--text-chat, 14.5px);
+  font-size: 15px;
 }
 
 .quickopen__list {
@@ -399,7 +318,7 @@
   gap: 9px;
   padding: 7px 12px;
   border-radius: var(--radius);
-  font-size: var(--text-row, 13.5px);
+  font-size: 15px;
   cursor: pointer;
   color: var(--ink);
 }
@@ -410,20 +329,20 @@
 
 .quickopen__item svg {
   flex-shrink: 0;
-  color: var(--ink-soft);
+  color: var(--ink-muted);
 }
 
 .quickopen__name {
   flex-shrink: 0;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .quickopen__rel {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-meta, 12px);
-  color: var(--ink-soft);
+  font-size: 13px;
+  color: var(--ink-muted);
 }
 
 /* Paleta de comandos: chip de categoría + atajo a la derecha */
@@ -437,10 +356,10 @@
 
 .cmd-item__cat {
   flex-shrink: 0;
-  font-size: var(--text-meta, 10.5px);
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--ink-soft);
+  color: var(--ink-muted);
   background: var(--bg-secondary);
   border-radius: 5px;
   padding: 1px 6px;
@@ -452,19 +371,17 @@
 
 .cmd-item__chord {
   flex-shrink: 0;
-  font-size: var(--text-meta, 11.5px);
-  color: var(--ink-soft);
+  font-size: 13px;
+  color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }/* ── Sidebar único (logo, rama, nav, vista activa, cuenta) ────────────── */
-
 
 @keyframes panel-in {
   from { opacity: 0; transform: translateY(6px); }
 }/* Los hijos no encogen con el contenedor: así se pliega como una cortina que
    tapa el contenido (limpio) en vez de exprimir el texto y hacerlo saltar
    de línea a medio camino de la animación. */
-
 
 .subitem {
   display: flex;
@@ -473,9 +390,9 @@
   width: 100%;
   padding: 9px 13px;
   border-radius: var(--radius);
-  color: var(--ink-70);
+  color: var(--ink-soft);
   text-align: left;
-  font-size: var(--text-meta, 12.5px);
+  font-size: 13px;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -488,7 +405,7 @@
   width: 24px;
   height: 24px;
   flex-shrink: 0;
-  color: var(--ink-50);
+  color: var(--ink-muted);
   border-radius: var(--radius);
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -500,8 +417,8 @@
   border-radius: var(--radius);
   background: var(--primary);
   color: var(--on-primary);
-  font-size: var(--text-meta, 11px);
-  font-weight: var(--weight-title, 700);
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
@@ -535,16 +452,16 @@
 }
 
 .acctcard__name {
-  font-size: var(--text-meta, 12.5px);
-  font-weight: var(--weight-title, 600);
+  font-size: 13px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .acctcard__plan {
-  font-size: var(--text-meta, 10.5px);
-  color: var(--ink-35);
+  font-size: 13px;
+  color: var(--ink-faint);
 }
 
 @keyframes menu-pop {
@@ -575,14 +492,14 @@
 }
 
 .acctpop__title {
-  font-size: var(--text-row, 14px);
-  font-weight: var(--weight-title, 700);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .acctpop__hint {
   margin: -8px 0 14px;
-  font-size: var(--text-meta, 11.5px);
-  color: var(--ink-35);
+  font-size: 13px;
+  color: var(--ink-faint);
 }
 
 .acctpop__id {
@@ -598,13 +515,13 @@
 }
 
 .acctpop__name {
-  font-size: var(--text-row, 13.5px);
-  font-weight: var(--weight-title, 700);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .acctpop__email {
-  font-size: var(--text-meta, 11.5px);
-  color: var(--ink-35);
+  font-size: 13px;
+  color: var(--ink-faint);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -622,8 +539,8 @@
 }
 
 .acctpop__plan-name {
-  font-size: var(--text-meta, 12px);
-  font-weight: var(--weight-title, 700);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .acctpop__key {
@@ -639,8 +556,8 @@
 .acctpop__key-value {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: var(--text-meta, 11px);
-  color: var(--ink-50);
+  font-size: 13px;
+  color: var(--ink-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -656,15 +573,15 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink-50);
-  font-size: var(--text-meta, 11.5px);
+  color: var(--ink-muted);
+  font-size: 13px;
   padding: 2px 0;
   transition: color 0.15s ease;
   align-self: flex-start;
 }
 
 .acctpop__link:hover { color: var(--ink); }
-.acctpop__link--danger { color: var(--danger); font-weight: var(--weight-title, 600); }
+.acctpop__link--danger { color: var(--danger); font-weight: 400; }
 .acctpop__link--danger:hover { color: var(--danger); opacity: 0.85; }
 
 .acctpop__quota {
@@ -677,12 +594,12 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: var(--text-meta, 12px);
-  color: var(--ink-70);
+  font-size: 13px;
+  color: var(--ink-soft);
   margin-bottom: 8px;
 }
 
-.acctpop__quota-pct { font-size: var(--text-meta, 10.5px); color: var(--ink-35); }
+.acctpop__quota-pct { font-size: 13px; color: var(--ink-faint); }
 
 .acctpop__meter {
   display: block;
@@ -701,12 +618,6 @@
   transition: width 0.4s var(--ease);
 }/* ── Barrita de plegado del sidebar ────────────────────────────────────── */
 /* ── Centro ──────────────────────────────────────────────────────────── */
-
-
-/* Barra de estado inferior: eliminada en el rediseño — Git vive en la
-   tarjeta de rama del sidebar; Consumo/versión, en el popover de la cuenta. */
-
-.team__badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); font-size: var(--text-meta, 10px); }
 
 /* Prisma de lixbon: caras «sobre negro» en oscuro y las de la marca en claro. */
 .logomark { flex-shrink: 0; overflow: visible; --lx-f1: #E6DEC0; --lx-f2: #BFB48C; --lx-f3: #737D3E; --lx-f4: #454D25; }
@@ -746,20 +657,19 @@
 
 .teammark { flex-shrink: 0; }
 .teammark__cut { fill: var(--teammark-cut, var(--surface-1)); stroke: var(--teammark-cut, var(--surface-1)); stroke-width: 3; stroke-linejoin: round; }
-.wbpanel.is-focused .teammark { --teammark-cut: var(--surface-2); }
-.titlebar .teammark, .team__btn .teammark { --teammark-cut: var(--bg); }
+.titlebar .teammark { --teammark-cut: var(--bg); }
 .team__menu .teammark { --teammark-cut: var(--bg); }
 .team__menu-title { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Lixbon Team en la barra: tus issues */
 .team__issues { display: flex; flex-direction: column; gap: 1px; padding: 0 2px 4px; }
-.team__issues-head { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: var(--text-meta, 11px); font-weight: var(--weight-title, 600); letter-spacing: 0.04em; color: var(--ink-50); }
-.team__nueva { font-size: var(--text-meta, 11.5px); font-weight: var(--weight-title, 600); color: var(--accent); }
+.team__issues-head { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-muted); }
+.team__nueva { font-size: 13px; font-weight: 400; color: var(--accent); }
 .team__nueva:hover { color: var(--accent-deep); }
-.team__issue { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: var(--radius); text-align: left; font-size: var(--text-meta, 12.5px); color: var(--ink-body); }
+.team__issue { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: var(--radius); text-align: left; font-size: 13px; color: var(--ink-body); }
 .team__issue:hover { background: rgba(var(--ink-rgb), 0.06); color: var(--ink); }
-.team__issue-clave { flex-shrink: 0; font-size: var(--text-meta, 11px); color: var(--ink-50); }
+.team__issue-clave { flex-shrink: 0; font-size: 13px; color: var(--ink-muted); }
 .team__issue-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team__issue-v { flex-shrink: 0; font-size: var(--text-meta, 11px); color: var(--ink-soft); }
+.team__issue-v { flex-shrink: 0; font-size: 13px; color: var(--ink-muted); }
 .team__issue-v.is-tarde { color: var(--danger); }
 .team__issue-v.is-pronto { color: var(--warn); }

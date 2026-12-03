@@ -10,7 +10,7 @@ import { ChatMarkdown } from '../../../chat/ChatMarkdown';
 import { Modal } from '../../../components/Modal';
 import { SpinRing } from '../../../components/Ring';
 import { PageHead, SectionHead } from '../SettingsParts';
-import { IconBook, IconDownload, IconExternal, IconRefresh, IconTrash } from '../../../components/Icons';
+import { IconDownload, IconExternal, IconRefresh, IconTrash } from '../../../components/Icons';
 
 const fecha = (iso) => (iso ? new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 const peso = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -135,7 +135,7 @@ function Detail({ slug, agents, installed, onClose, onChanged }) {
       });
       if (!res.ok) throw new Error(res.status === 401 ? 'Inicia sesión en Lixbon para instalar skills.' : `Descarga fallida (${res.status})`);
       const sha = res.headers.get('x-skill-sha256');
-      if (sha !== skill.sha256) throw new Error('La firma del paquete no coincide con la del catálogo: instalación cancelada.');
+      if (sha !== skill.sha256) throw new Error('La firma no coincide con la del catálogo, así que no se instaló.');
       const args = { slug: skill.slug, version: skill.version, sha256: sha, packageB64: toBase64(await res.arrayBuffer()), agents: chosen };
       try {
         await invoke('skill_install', { ...args, force: false });
@@ -214,7 +214,7 @@ function Detail({ slug, agents, installed, onClose, onChanged }) {
                   </label>
                 );
               })}
-              {estado.external && <span className="srow__hint">Hay una copia instalada fuera del catálogo (por el orquestador o a mano).</span>}
+              {estado.external && <span className="srow__hint">Ya hay una copia instalada fuera del catálogo.</span>}
               <div className="skl-actions">
                 <button className="btn btn--primary btn--sm" disabled={!!busy || !chosen?.length || (!estado.outdated && !pending.length)} onClick={install}>
                   {busy === 'install' ? <SpinRing size={12} /> : estado.outdated ? <IconRefresh size={13} /> : <IconDownload size={13} />} {action}
@@ -281,7 +281,7 @@ export function SkillsPage() {
 
   return (
     <div className="spage">
-      <PageHead icon={IconBook} title="Skills" sub="Comandos oficiales de Lixbon que enseñan a tu agente a hacer un trabajo completo.">
+      <PageHead title="Skills" sub="Enseñan a tu agente a hacer un trabajo completo">
         <button className="lk" onClick={() => window.open(`${serverUrl || 'https://lixbon.com'}/skills`, '_blank')}>
           <IconExternal size={12} /> lixbon.com/skills
         </button>
@@ -289,7 +289,7 @@ export function SkillsPage() {
       <section className="ssec rise rise--1">
         <SectionHead
           label="Catálogo"
-          hint={updates ? `${updates} ${updates === 1 ? 'skill tiene' : 'skills tienen'} una versión nueva.` : 'Se instalan en la carpeta de skills de cada agente (Claude Code, Codex, OpenCode…).'}
+          hint={updates ? `${updates} ${updates === 1 ? 'skill tiene' : 'skills tienen'} una versión nueva.` : 'Se instalan en cada agente: Claude Code, Codex, OpenCode…'}
         >
           <button className="lk" onClick={load}><IconRefresh size={12} /> Actualizar</button>
         </SectionHead>

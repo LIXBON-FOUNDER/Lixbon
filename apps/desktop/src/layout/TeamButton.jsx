@@ -17,12 +17,13 @@ import { TeamMark } from '../components/Logo';
 import { IconTeamPeople } from '../components/IdeIcons';
 import { githubSlug } from '../lib/githubSlug';
 import { estadoDef } from '../team/lib/presencia';
+import { useChatHeads } from '../team/dock/chatHeadsStore';
+import { useAcopladosStore } from '../team/store/acopladosStore';
 
 export function TeamButton() {
   const { sesion, conexion, proyectos, usuario, noLeidos, error, hidratar, salir, invitar, abrirDirecto } = useTeamStore();
   const { serverUrl, apiKey, user } = useAppStore();
   const remoteUrl = useGitStore((s) => s.remoteUrl);
-  const setRightView = useWorkbenchStore((s) => s.setRightView);
   const [open, setOpen] = useState(false);
   const [inviteValue, setInviteValue] = useState('');
   const [inviteMsg, setInviteMsg] = useState('');
@@ -80,11 +81,17 @@ export function TeamButton() {
     await invoke('team_abrir').catch(() => {});
     for (const ms of [350, 1200]) setTimeout(() => emitTo('team', evento, datos).catch(() => {}), ms);
   };
-  const abrirPanel = () => { setOpen(false); setRightView('team'); };
+  const abrirPanel = () => { setOpen(false); useChatHeads.getState().elegir(true); };
   const escribirA = async (usuarioId) => {
     setOpen(false);
-    setRightView('team');
     await abrirDirecto(usuarioId);
+    // El directo se fija en la barra inferior y se despliega ahí.
+    const id = useTeamStore.getState().canalId;
+    if (id) {
+      const fijadas = useAcopladosStore.getState().ids || [];
+      if (!fijadas.includes(id)) useAcopladosStore.getState().poner([...fijadas, id]);
+      useChatHeads.getState().abrir(id);
+    }
   };
   const handleInvite = async () => {
     setInviteMsg('');
@@ -97,19 +104,16 @@ export function TeamButton() {
 
   return (
     <div className="team" ref={rootRef}>
-      <button className={`team__btn ${open ? 'is-open' : ''}`} onClick={() => setOpen((v) => !v)} title="Lixbon Team">
-        <IconTeamPeople size={18} className="team__glyph" />
-        <span className="team__stack">
-          {miembros.slice(0, 3).map((m, i, arr) => (
-            <span key={m.usuario.id} className="team__stack-item">
-              <Avatar user={m.usuario} serverUrl={serverUrl} size={20} className="team__stack-avatar" />
-              {i === arr.length - 1 && enLinea > 0 && <span className="team__stack-dot" />}
-            </span>
-          ))}
-          {miembros.length === 0 && <TeamMark size={16} />}
-        </span>
-        <span className="team__label">{proyecto ? proyecto.nombre : 'Team'}</span>
-        {pendientes > 0 && <span className="team__badge mono">{pendientes > 99 ? '99+' : pendientes}</span>}
+      <button
+        type="button"
+        className={`x-ib ${open ? 'on' : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        title={[proyecto ? proyecto.nombre : 'Lixbon Team', enLinea > 0 && `${enLinea} en línea`, pendientes > 0 && `${pendientes} sin leer`].filter(Boolean).join(' · ')}
+        aria-label="Equipo"
+        aria-expanded={open}
+      >
+        <IconTeamPeople size={20} />
+        {pendientes > 0 && <i className="x-ib-dot" aria-label={`${pendientes} sin leer`} />}
       </button>
 
       {open && (
@@ -207,7 +211,7 @@ export function TeamButton() {
 
           <div className="ctx-menu__sep" />
           <button className="ctx-menu__item" onClick={abrirPanel}>
-            <span className="menubar__item-label">Abrir en el panel derecho</span>
+            <span className="menubar__item-label">Chats en la barra inferior</span>
           </button>
           <button className="ctx-menu__item" onClick={abrirVentana}>
             <span className="menubar__item-label">Abrir Lixbon Team</span>

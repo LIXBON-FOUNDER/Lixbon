@@ -1,0 +1,181 @@
+/* composer.css — compositor: herramientas dentro de la caja (adjuntar · enviar) y, fuera, una línea
+   alineada a la derecha con modelo, modo y anillo de contexto. Menús propios (.cs-*).
+   Escala de la app: 13 · 15 · 20, pesos 400 / 600. */
+
+.x-comp .cs-tools { gap: 4px; }
+.x-comp .cs-tools .x-send { margin-left: auto; }
+
+/* Línea de selectores bajo la caja. */
+.cs-row {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+  margin: 2px 8px 8px;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.chatpanel--wide .cs-row { width: calc(100% - 16px); max-width: 704px; margin-left: auto; margin-right: auto; }
+.x-comp:has(+ .cs-row) { margin-bottom: 0; }
+
+/* Selector de texto: sin fondo salvo hover / abierto; nunca se mueve ni escala. */
+.cs-sel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-muted);
+  background: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-sel:hover, .cs-sel.on { background: var(--surface-3); }
+.cs-sel:disabled { cursor: default; background: none; color: var(--ink-faint); }
+.cs-sel:focus-visible { outline: 1.5px solid var(--anillo-foco); outline-offset: 0; }
+.cs-sel-t { color: var(--ink-soft); font-weight: 600; }
+.cs-sel-m { color: var(--ink-muted); }
+.cs-sel--ring { padding: 0 6px; }
+.cs-sel--ring svg { display: block; }
+
+/* Panel estrecho: se oculta el nivel de esfuerzo; el nombre del modelo nunca se recorta. */
+@container (max-width: 320px) {
+  .cs-sel--model .cs-sel-m { display: none; }
+}
+
+/* Menús. */
+.cs-menu {
+  position: fixed;
+  z-index: 300;
+  background: var(--pop);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: var(--sombra-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  color: var(--ink-body);
+  font-size: 15px;
+  line-height: 1.3;
+}
+.cs-model-menu { width: 300px; }
+.cs-mode-menu { width: 340px; }
+.cs-ctx-pop { width: 340px; padding: 12px 14px 14px; gap: 12px; }
+
+/* Cabecera de sección. */
+.cs-l {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  padding: 6px 12px 4px;
+}
+.cs-l span { font-weight: 400; color: var(--ink-faint); }
+.cs-sep { height: 1px; background: var(--linea); margin: 6px 4px; flex: none; }
+
+.cs-mi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  color: var(--ink-body);
+  background: none;
+  cursor: pointer;
+  position: relative;
+}
+/* Solo el puntero o el submenú abierto pintan fondo; el elegido se marca con el check. */
+.cs-mi:hover:not(:disabled), .cs-mi[aria-expanded='true'] { background: var(--surface-4); color: var(--ink); }
+.cs-mi:focus-visible { outline: 1.5px solid var(--anillo-foco); outline-offset: -1.5px; }
+.cs-mi-t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.cs-mi-t b { font-weight: 400; color: var(--ink); white-space: nowrap; }
+.cs-mi-badge { flex: none; font-size: 13px; color: var(--ink-muted); }
+.cs-mi-v { color: var(--ink-muted); font-size: 13px; flex: none; }
+.cs-mi-ck { flex: none; display: inline-flex; width: 16px; justify-content: center; color: var(--ink); }
+.cs-mi-n { flex: none; width: 14px; text-align: right; font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+/* Filas de dos líneas (modo): título 15/600 y descripción 13/400. */
+.cs-mi--two { align-items: flex-start; padding: 8px 12px; }
+.cs-mi--two .cs-mi-t { flex-direction: column; gap: 2px; align-items: stretch; }
+.cs-mi--two .cs-mi-t b { font-weight: 600; white-space: normal; }
+.cs-mi--two .cs-mi-d { font-size: 13px; line-height: 1.4; color: var(--ink-muted); white-space: normal; }
+.cs-mi--two .cs-mi-ck, .cs-mi--two .cs-mi-n { margin-top: 2px; }
+.cs-mi--dan b { color: var(--danger-ink); }
+.cs-mi--info { cursor: default; color: var(--ink-muted); }
+.cs-mi--info:hover { background: none; color: var(--ink-muted); }
+.cs-prog { width: 64px; height: 4px; border-radius: 2px; background: var(--surface-5); overflow: hidden; margin-left: auto; flex: none; }
+.cs-prog i { display: block; height: 100%; border-radius: 2px; background: var(--ink-soft); }
+
+/* Submenú de esfuerzo: sale hacia la izquierda, a la altura de su fila. Un puente invisible cubre
+   el hueco para que el puntero llegue sin que se cierre. */
+.cs-sub-wrap { position: relative; }
+.cs-sub {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: -6px;
+  width: 200px;
+  background: var(--pop);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: var(--sombra-menu);
+  display: flex;
+  flex-direction: column;
+}
+.cs-sub::after { content: ''; position: absolute; top: 0; bottom: 0; left: 100%; width: 14px; }
+
+/* Menú «+»: icono de línea delante de cada opción; integraciones salen hacia la derecha. */
+.cs-plus-menu { width: 300px; }
+.cs-plus-list { display: flex; flex-direction: column; }
+.cs-mi-ic { flex: none; display: inline-flex; color: var(--ink-muted); }
+.cs-mi:hover .cs-mi-ic { color: var(--ink); }
+.cs-sub--right { right: auto; left: calc(100% + 8px); bottom: auto; top: -6px; }
+.cs-sub--right::after { left: auto; right: 100%; }
+.x-comp-ib.on { background: var(--surface-3); color: var(--ink); }
+
+/* Anillo de contexto: tarjeta de uso. */
+.cs-u { display: flex; flex-direction: column; gap: 6px; }
+.cs-u-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; }
+.cs-u-h b { font-weight: 400; color: var(--ink); }
+.cs-u-h span { font-size: 13px; color: var(--ink-muted); text-align: right; white-space: nowrap; }
+.cs-u-bar { height: 4px; border-radius: 2px; background: var(--surface-5); overflow: hidden; }
+.cs-u-bar i { display: block; height: 100%; border-radius: 2px; }
+.cs-u-t { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.cs-u-n { font-size: 13px; color: var(--ink-muted); }
+
+/* Desglose del contexto: barra por tramos + leyenda con punto de color, nombre y tokens. */
+.cs-ctx { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--linea); }
+.cs-ctx-pct { font-weight: 600; margin-left: 4px; }
+.cs-ctx-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+.cs-ctx-bar i { display: block; min-width: 2px; border-radius: 2px; }
+.cs-ctx-leg { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.cs-ctx-leg > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cs-ctx-leg dt { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink-body); }
+.cs-ctx-leg dt i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.cs-ctx-leg dd { margin: 0; font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.cs-ctx-tok dt { padding-left: 0; }
+.cs-ctx .is-system { background: var(--ink-muted); }
+.cs-ctx .is-tools { background: var(--accent); }
+.cs-ctx .is-summary { background: var(--warn); }
+.cs-ctx .is-messages { background: var(--ink); }
+.cs-ctx .is-draft { background: var(--ink-faint); }
+.cs-ctx .is-cached { background: var(--accent); }
+.cs-ctx .is-cacheWrite { background: var(--ink-muted); }
+.cs-ctx .is-free { background: var(--surface-4); }

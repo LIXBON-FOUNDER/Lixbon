@@ -3,6 +3,7 @@
 // flotante de diff.
 import { useMemo } from 'react';
 import { useAppStore } from '../../store/appStore';
+import { useHighlightedLines } from '../../editor/highlightLines';
 
 function parsePatch(text) {
   const files = [];
@@ -18,16 +19,22 @@ function parsePatch(text) {
       continue;
     }
     if (!file) { file = { name: '', hunks: [], meta: [] }; files.push(file); }
-    const m = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
+    const m = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/);
     if (m) {
       oldNo = +m[1];
-      newNo = +m[2];
-      hunk = { head: line, ctx: m[3].trim(), lines: [] };
+      newNo = +m[3];
+      hunk = { head: line, ctx: m[5].trim(), lines: [], oldLeft: m[2] == null ? 1 : +m[2], newLeft: m[4] == null ? 1 : +m[4] };
       file.hunks.push(hunk);
       continue;
     }
     if (!hunk) { if (line.trim() && !/^(index |--- |\+\+\+ )/.test(line)) file.meta.push(line); continue; }
     if (line.startsWith('\\')) continue;
+    // Una línea vacía (sin el espacio de contexto) es el salto final del parche, no una línea del
+    // archivo; y lo que sobra tras agotar las cuentas de la cabecera tampoco pertenece al hunk.
+    if (line === '' || (hunk.oldLeft <= 0 && hunk.newLeft <= 0)) continue;
+    if (line.startsWith('+')) hunk.newLeft -= 1;
+    else if (line.startsWith('-')) hunk.oldLeft -= 1;
+    else { hunk.oldLeft -= 1; hunk.newLeft -= 1; }
     if (line.startsWith('+')) hunk.lines.push({ kind: 'add', text: line.slice(1), n: newNo++ });
     else if (line.startsWith('-')) hunk.lines.push({ kind: 'del', text: line.slice(1), o: oldNo++ });
     else hunk.lines.push({ kind: 'ctx', text: line.slice(1), o: oldNo++, n: newNo++ });
@@ -50,18 +57,46 @@ function splitRows(lines) {
   return rows;
 }
 
-const Cell = ({ l, side }) => {
+/** El texto de una línea, con sus colores de sintaxis si ya están. */
+const Code = ({ text, parts }) => (parts?.length ? parts.map(([s, cls], i) => <span key={i} className={cls || undefined}>{s}</span>) : text || ' ');
+
+const Cell = ({ l, side, parts }) => {
   if (!l) return <><span className="dv__no" /><span className="dv__code dv__code--empty" /></>;
   const kind = l.kind === 'ctx' ? 'ctx' : l.kind;
   return (
     <>
       <span className={`dv__no dv__no--${kind}`}>{side === 'old' ? l.o : l.n}</span>
-      <span className={`dv__code dv__code--${kind}`}>{l.text || ' '}</span>
+      <span className={`dv__code dv__code--${kind}`}><Code text={l.text} parts={parts} /></span>
     </>
   );
 };
 
-export function DiffView({ mode = 'inline', patch }) {
+function Hunk({ hunk, mode, fileName }) {
+  const texts = useMemo(() => hunk.lines.map((l) => l.text), [hunk]);
+  const colored = useHighlightedLines(fileName, texts);
+  const partsOf = (l) => colored?.[hunk.lines.indexOf(l)];
+  return (
+    <div className="dv__hunk">
+      <div className="dv__head">{(hunk.head.match(/^@@[^@]*@@/) || [hunk.head])[0]}<span>{hunk.ctx}</span></div>
+      {mode === 'split'
+        ? splitRows(hunk.lines).map(([a, b], i) => (
+          <div key={i} className="dv__row dv__row--split">
+            <Cell l={a && (a.kind === 'add' ? null : a)} side="old" parts={a && partsOf(a)} />
+            <Cell l={b && (b.kind === 'del' ? null : b)} side="new" parts={b && partsOf(b)} />
+          </div>
+        ))
+        : hunk.lines.map((l, i) => (
+          <div key={i} className={`dv__row dv__row--${l.kind}`}>
+            {/* Una sola columna, alineada a la derecha: la línea en el archivo nuevo, o en el viejo si se borró. */}
+            <span className="dv__no" title={l.kind === 'ctx' && l.o !== l.n ? `Antes línea ${l.o}` : undefined}>{l.kind === 'del' ? l.o : l.n}</span>
+            <span className={`dv__code dv__code--${l.kind}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '− ' : '  '}<Code text={l.text} parts={colored?.[i]} /></span>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+export function DiffView({ mode = 'inline', patch, fileName = null }) {
   const diffData = useAppStore((s) => s.diffData);
   const text = patch ?? diffData?.patch ?? '';
   const files = useMemo(() => (text.trim() ? parsePatch(text) : []), [text]);
@@ -77,25 +112,7 @@ export function DiffView({ mode = 'inline', patch }) {
         <section key={fi} className="dv__file">
           {files.length > 1 && f.name && <div className="dv__filename">{f.name}</div>}
           {f.meta.map((m, i) => <div key={i} className="dv__meta">{m}</div>)}
-          {f.hunks.map((h, hi) => (
-            <div key={hi} className="dv__hunk">
-              <div className="dv__head">{(h.head.match(/^@@[^@]*@@/) || [h.head])[0]}<span>{h.ctx}</span></div>
-              {mode === 'split'
-                ? splitRows(h.lines).map(([a, b], i) => (
-                  <div key={i} className="dv__row dv__row--split">
-                    <Cell l={a && (a.kind === 'add' ? null : a)} side="old" />
-                    <Cell l={b && (b.kind === 'del' ? null : b)} side="new" />
-                  </div>
-                ))
-                : h.lines.map((l, i) => (
-                  <div key={i} className={`dv__row dv__row--${l.kind}`}>
-                    <span className="dv__no">{l.kind === 'add' ? '' : l.o}</span>
-                    <span className="dv__no">{l.kind === 'del' ? '' : l.n}</span>
-                    <span className={`dv__code dv__code--${l.kind}`}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '− ' : '  '}{l.text}</span>
-                  </div>
-                ))}
-            </div>
-          ))}
+          {f.hunks.map((h, hi) => <Hunk key={hi} hunk={h} mode={mode} fileName={f.name || fileName || diffData?.title} />)}
         </section>
       ))}
     </div>

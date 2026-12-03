@@ -3,6 +3,7 @@
 // y log por paso). Se puede lanzar un workflow (workflow_dispatch), cancelar,
 // re-ejecutar entera, solo lo fallido o un job. Todo por la CLI `gh`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useViewActive } from '../../layout/ViewActive';
 import { useGitStore } from '../../store/gitStore';
 import { useChatStore } from '../../store/chatStore';
 import { useWorkbenchStore } from '../../store/workbenchStore';
@@ -41,11 +42,13 @@ function askAgent(text) {
 function usePoll(fn, ms, on) {
   const ref = useRef(fn);
   ref.current = fn;
+  // La vista se queda montada al cambiar de pestaña o de modo: oculta, no sondea.
+  const visible = useViewActive();
   useEffect(() => {
-    if (!on) return undefined;
+    if (!on || !visible) return undefined;
     const t = setInterval(() => ref.current(), ms);
     return () => clearInterval(t);
-  }, [ms, on]);
+  }, [ms, on, visible]);
 }
 
 // ── Lanzar un workflow ──────────────────────────────────────────────────
@@ -350,7 +353,7 @@ function JobPane({ job, runDone, onRerun }) {
           <span className="scm2__muted">{STATE_TEXT[st]}{done && secsBetween(job.startedAt, job.completedAt) != null ? ` · ${duration(secsBetween(job.startedAt, job.completedAt))}` : ''}</span>
         </div>
         <div className="panelhead__fill" />
-        {st === 'fail' && <button className="btn btn--ghost btn--sm" onClick={fixWithAgent}><LogoMark size={11} /> Resolver con el agente</button>}
+        {st === 'fail' && <button className="btn btn--ghost btn--sm" onClick={fixWithAgent}><LogoMark size={14} /> Resolver con el agente</button>}
         {runDone && <button className="btn btn--ghost btn--sm" onClick={() => onRerun(job)}><IconRefresh size={11} /> Re-ejecutar job</button>}
         <button className="ic" title="Abrir en GitHub" onClick={() => openExternal(job.url)}><IconExternal size={13} /></button>
       </div>

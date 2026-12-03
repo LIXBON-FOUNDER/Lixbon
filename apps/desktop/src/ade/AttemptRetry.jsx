@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { describeCommandError, retryAttempt } from './attemptCommands';
 import { useLatestAttempt } from './useLatestAttempt';
+import { ActionButton } from '../components/ActionButton';
 
 /** Estados que se reintentan: los que terminaron mal (`retryable` del Core). Uno que terminó bien es un seguimiento, no un reintento. */
 export const RETRYABLE_ATTEMPT_STATUSES = Object.freeze(['failed', 'stopped', 'exited']);
@@ -48,13 +49,13 @@ export function AttemptRetry({ attempt, onRetried }) {
           {outcome.text}{outcome.attemptId && <> Intento nuevo: <code className="mono">{outcome.attemptId}</code>.</>}
         </p>
       ) : !confirming ? (
-        <button type="button" className="btn btn--primary btn--sm" onClick={() => setConfirming(true)} data-testid="attempt-retry-open">Reintentar</button>
+        <button type="button" className="x-btn x-pri" onClick={() => setConfirming(true)} data-testid="attempt-retry-open">Reintentar</button>
       ) : (
         <>
           <p className="nat__hint">Se lanza un intento nuevo con el mismo agente, modelo y perfil. Trabaja en el mismo worktree: lo que dejó a medias este intento sigue ahí.</p>
           <div className="nat__actions">
-            <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={retry} data-testid="attempt-retry-confirm">{busy ? 'Pidiendo…' : 'Sí, reintentar'}</button>
-            <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => { setConfirming(false); setError(null); }}>Cancelar</button>
+            <ActionButton className="x-btn x-pri" disabled={busy} onClick={retry} data-testid="attempt-retry-confirm">Sí, reintentar</ActionButton>
+            <button type="button" className="x-btn" disabled={busy} onClick={() => { setConfirming(false); setError(null); }}>Cancelar</button>
           </div>
         </>
       )}

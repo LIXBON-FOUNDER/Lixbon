@@ -5,13 +5,14 @@
 // se cierra con Esc o pulsando fuera.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useWorkbenchStore } from '../store/workbenchStore';
-import { useIsCompact } from '../lib/frameSize';
+import { useIsCompact, useNarrowerThan } from '../lib/frameSize';
 import { Collapse, GAP } from './Collapse';
 import { Gutter } from './Gutter';
 import { Panel } from './Panel';
 
-export function RightDock({ open, id = 'agent', sizeKey = 'agent', className = '', visible = true, keepMountedWhenHidden = false, drawerOpen, onCloseDrawer, children }) {
-  const compact = useIsCompact();
+export function RightDock({ open, id = 'agent', sizeKey = 'agent', className = '', visible = true, keepMountedWhenHidden = false, drawerOpen, onCloseDrawer, drawerBelow = 0, children }) {
+  const narrow = useNarrowerThan(drawerBelow);
+  const compact = useIsCompact() || narrow;
   const panelWasMounted = useRef(false);
   const size = useWorkbenchStore((s) => s.sizes[sizeKey]);
   const storedDrawer = useWorkbenchStore((s) => s.drawer);

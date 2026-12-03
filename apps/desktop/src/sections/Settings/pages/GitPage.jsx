@@ -2,7 +2,7 @@
 import { useWorkbenchStore } from '../../../store/workbenchStore';
 import { Segmented } from '../../../components/Segmented';
 import { Select } from '../../../components/Select';
-import { IconGitBranch } from '../../../components/Icons';
+
 import { PageHead, SectionHead } from '../SettingsParts';
 
 const LANGS = [
@@ -19,14 +19,14 @@ export function GitPage() {
   const setOption = useWorkbenchStore((s) => s.setCommitMsgOption);
   return (
     <div className="spage">
-      <PageHead icon={IconGitBranch} title="Git" sub="Cómo se generan los mensajes de commit." />
+      <PageHead title="Git" sub="Cómo se escriben los mensajes de commit" />
       <section className="ssec rise rise--1">
-        <SectionHead label="Mensaje de commit" hint="«Generar mensaje» sigue Conventional Commits (feat, fix, docs…) a partir de los cambios preparados." />
+        <SectionHead label="Mensaje de commit" hint="Siguen Conventional Commits (feat, fix, docs…) a partir de lo preparado." />
         <div className="ssec ssec--card ssec--rows">
           <div className="srow">
             <div className="srow__text">
               <span className="srow__label">Agente</span>
-              <span className="srow__hint">Claude Code usa tu cuenta de Claude con el modelo Haiku; Lixbon, el modelo elegido en el chat.</span>
+              <span className="srow__hint">Claude Code usa Haiku con tu cuenta; Lixbon, el modelo del chat.</span>
             </div>
             <Segmented size="sm" width={92} value={commitMsg.engine} onChange={(v) => setOption('engine', v)}
               options={[{ value: 'lixbon', label: 'Lixbon' }, { value: 'claude', label: 'Claude Code' }]} />
@@ -34,7 +34,7 @@ export function GitPage() {
           <div className="srow">
             <div className="srow__text">
               <span className="srow__label">Idioma</span>
-              <span className="srow__hint">Idioma de la descripción. El tipo y el ámbito (feat, fix…) siempre van en inglés.</span>
+              <span className="srow__hint">De la descripción. El tipo (feat, fix…) va siempre en inglés.</span>
             </div>
             <Select value={commitMsg.lang} onChange={(v) => setOption('lang', v)} options={LANGS} />
           </div>

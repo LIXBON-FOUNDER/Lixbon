@@ -5,17 +5,24 @@ import { memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { markdownComponents, REMARK } from '../../chat/ChatMarkdown';
 import { openExternal } from '../../lib/tauri';
-import { IconCheck } from '../../components/Icons';
-import { StatusIcon as SharedStatusIcon } from '@lixbon/icons/status';
+import { Icono } from '@lixbon/icons';
+import { StatusIcon as BaseStatusIcon } from '../../components/StatusIcon';
 
 export const STATE_TEXT = {
   ok: 'Correcto', fail: 'Falló', running: 'En curso', queued: 'En cola', cancel: 'Cancelado', skip: 'Omitido', idle: '—',
 };
 
+// El estado de GitHub en el idioma de iconos de todo el IDE (StatusIcon común): el mismo círculo
+// con check, fallo o pausa y el mismo anillo que gira mientras corre.
+const GH_TO_STATUS = { ok: 'done', fail: 'failed', running: 'working', queued: 'working', cancel: 'paused', skip: 'paused', idle: 'idle' };
+
 /** Estado de un check, una ejecución, un job o un paso. */
 export function StatusIcon({ state, size = 16 }) {
-  const kind = { running: 'working', ok: 'done', fail: 'failed', cancel: 'paused', skip: 'paused', queued: 'paused', idle: 'paused' }[state] || 'paused';
-  return <span className={`ghst ghst--${state} ghst--shared`} title={STATE_TEXT[state]}><SharedStatusIcon kind={kind} size={size} /></span>;
+  return (
+    <span className="ghst" title={STATE_TEXT[state]}>
+      <BaseStatusIcon status={GH_TO_STATUS[state] ?? 'idle'} size={size} />
+    </span>
+  );
 }
 
 export function duration(secs) {
@@ -31,7 +38,7 @@ export const secsBetween = (a, b) => (a && b && !a.startsWith('0001') && !b.star
   ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)) : null);
 
 // Casillas de las listas de tareas (`- [x]`): GitHub las pinta como checkbox;
-// aquí son una caja propia, de solo lectura, que encaja con el tema.
+// aquí son la bola de las listas de comprobación del resto del IDE (x-chk), de solo lectura.
 const ghComponents = {
   ...markdownComponents,
   a({ href, children }) {
@@ -40,8 +47,10 @@ const ghComponents = {
   input({ type, checked }) {
     if (type !== 'checkbox') return null;
     return (
-      <span className={`ghtask ${checked ? 'is-done' : ''}`} role="checkbox" aria-checked={!!checked} aria-readonly="true">
-        {checked && <IconCheck size={10} />}
+      <span className={`x-bola ghtask ${checked ? 'x-ok' : 'x-no'}`} role="checkbox" aria-checked={!!checked} aria-readonly="true">
+        {checked
+          ? <Icono nombre="completado" size={16} />
+          : <svg className="ico" width={16} height={16} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" /></svg>}
       </span>
     );
   },

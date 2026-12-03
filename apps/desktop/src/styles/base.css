@@ -1,43 +1,33 @@
-/* base.css — fuentes, tokens y reset. La marca llega de shared/fonts;
-   JetBrains Mono sigue siendo la fuente de código y terminal. */
-
-/* ── Fuentes ─────────────────────────────────────────────────────────── */
-
-@font-face {
-  font-family: 'Bruno Ace SC';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/bruno-ace-sc-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: 'Bruno Ace SC';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/bruno-ace-sc-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
+/* base.css — design tokens y reset del IDE.
+   Tokens del Design System v1.0 de Lixbon (lienzo «02 · Foundations»), con los colores de estado
+   fuertes y el lila del código citado que fijaron los tableros del IDE y el ADE (05 y 06).
+   Lixbon Brand Sans en toda la interfaz, también en código, diff, terminal y comandos (con
+   cifras tabulares), como la web. Las fuentes llegan de @lixbon/fonts (main.jsx). */
 
 /* ── Tokens ──────────────────────────────────────────────────────────── */
-/* Oscuro por defecto y claro bajo [data-theme='light']. La jerarquía la dan seis peldaños de relleno y la
-   elevación del panel con foco: sin bordes ni sombras. Los nombres heredados
-   (--bg-secondary, --ink-50…) se mantienen porque todo el CSS legacy los usa. */
+/* Oscuro por defecto y claro bajo [data-theme='light']. La jerarquía la dan los rellenos
+   (surface-0 a surface-6), sin bordes. Los nombres --bg-* se mantienen como alias. */
 
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
 
-
-  --surface-0: #070707;
-  --surface-1: #111111;
-  --surface-2: #161616;
-  --surface-3: #1C1C1C;
-  --surface-4: #222222;
-  --surface-5: #2A2A2A;
-  --surface-6: #333330;
-  --code-bg: #0B0B0B;
+  /* Negro y grises neutros. La vida la ponen el acento y los estados, más vivos desde 2026-11-28. */
+  /* Simplificación (2026-11-28): el marco ya no es negro puro, así los paneles no parecen cajas
+     recortadas; las tarjetas y campos se separan un poco más del panel. */
+  --surface-0: #121212;
+  --surface-1: #171717;
+  --surface-2: #1B1B1B;
+  --surface-3: #242424;
+  --surface-4: #2C2C2C;
+  --surface-5: #363636;
+  --surface-6: #404040;
+  --pop: #262626;
+  --pop-in: #1E1E1E;
+  --field: #222222;
+  --field-focus: #2A2A2A;
+  --field-error: #2E1A12;
+  --field-disabled: #161616;
 
   --bg: var(--surface-0);
   --bg-secondary: var(--surface-1);
@@ -45,47 +35,75 @@
   --bg-quaternary: var(--surface-4);
   --bg-quinary: var(--surface-5);
 
-  --ink: #F2F2EE;
-  --ink-rgb: 242, 242, 238;
-  --ink-body: #DCDCD6;
-  --ink-soft: #9A9A94;
-  --ink-70: #B5B5AF;
-  --ink-50: #85857F;
-  --ink-35: #5E5E59;
-  --ink-faint: #44443F;
+  /* Tres niveles de texto que se distinguen de verdad (2026-11-28): principal, secundario y terciario.
+     Blanco roto en vez de blanco puro, como Claude: menos duro sobre el negro. */
+  --ink: #F4F4F4;
+  --ink-rgb: 244, 244, 244;
+  --ink-body: var(--ink); /* Tres grises (2026-11-28): tinta, secundario (soft) y apagado (muted); body y faint son alias. */
+  --ink-soft: #C2C2C2;
+  --ink-muted: #9B9B9B;
+  --ink-faint: var(--ink-muted);
+  --ink-disabled: #5C5C5C;
+  --linea: rgba(255, 255, 255, 0.08);
 
   --border: transparent;
   --border-soft: transparent;
 
-  --accent: #C6D66E;
-  --accent-deep: #D4E37E;
-  --accent-soft: rgba(198, 214, 110, 0.14);
-  --on-accent: #0B0B0B;
-  --primary: #F2F2EE;
-  --on-primary: #0B0B0B;
-  --on-primary-rgb: 23, 23, 19;
-  --run-ink: #D4E37E;
-  --info: #8EC5FF;
-  --scrim: rgba(4, 4, 4, 0.62);
+  /* La selección y los estados activos son monocromos: el verde queda para la marca (--brand). */
+  --brand: #C3D856;
+  --brand-rgb: 195, 216, 86;
+  --accent: #FFFFFF;
+  --accent-deep: #E6E6E6;
+  --accent-soft: rgba(255, 255, 255, 0.14);
+  --accent-rgb: 255, 255, 255;
+  --accent-fill: #FFFFFF;
+  --accent-fill-hover: #E6E6E6;
+  --on-accent: #111111;
+  --on-accent-fill: #0E0E0E;
+  --accent-tinte: rgba(255, 255, 255, 0.08);
+  --primary: #FFFFFF;
+  --primary-hover: #E6E6E6;
+  --on-primary: #0E0E0E;
+  --on-primary-rgb: 14, 14, 14;
+  --run-ink: #D0E366;
+
+  /* Estados (tableros 05 y 06): hecho, en curso, te necesita y error. */
+  --ok: #34C759;
+  --ok-soft: rgba(52, 199, 89, 0.18);
+  --ok-rgb: 52, 199, 89;
+  /* «Información» es neutra: el sistema no usa azul (2026-11-28). */
+  --info: #C2C2C2;
+  --info-soft: rgba(255, 255, 255, 0.08);
+  --info-rgb: 194, 194, 194;
+  --warn: #FF8A3D;
+  --warn-soft: rgba(255, 138, 61, 0.18);
+  --warn-rgb: 255, 138, 61;
+  /* Atención: lo que te espera a ti. Naranja, distinto del ámbar de «aviso». */
+  --attn: #FF8A3D;
+  --attn-soft: rgba(255, 138, 61, 0.2);
+  --danger: #FF5A3D;
+  --danger-soft: rgba(255, 90, 61, 0.18);
+  --danger-rgb: 255, 90, 61;
+  --danger-ink: #FFA08C;
+  --danger-fill: #D92D2D;
+  --merged: #BCA4FF;
+  --merged-rgb: 188, 164, 255;
+
+  --code-bg: #1C1C1C;
+  --code-head: #232323;
+  --code-ink: #EDEDED;
+  --code-gutter: #5C5C5C;
+  --code-cita: #D2B0FF;
+  --diff-add-ink: #6FE08A;
+  --diff-del-ink: #FF907A;
+
+  --scrim: rgba(0, 0, 0, 0.66);
   --shadow-rgb: 0, 0, 0;
-  --danger: #F08C7C;
-  --danger-strong: #D9584A;
-  --danger-soft: rgba(240, 140, 124, 0.12);
-  --good: #86D694;
-  --good-soft: rgba(134, 214, 148, 0.12);
-  --warn: #E8C872;
-  --warn-soft: rgba(232, 200, 114, 0.14);
-  --accent-rgb: 198, 214, 110;
-  --good-rgb: 134, 214, 148;
-  --danger-rgb: 240, 140, 124;
-  --warn-rgb: 232, 200, 114;
-  --info-rgb: 142, 197, 255;
-  --merged: #B69CFF;
-  --merged-rgb: 182, 156, 255;
-  --diff-add-ink: #B4E4BC;
-  --diff-del-ink: #F4B3A8;
-  --ink-dim: #6A6A65;
-  --ink-mid: #8A8A84;
+  --sombra-panel: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sombra-menu: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 40px rgba(0, 0, 0, 0.55);
+  --sombra-dialogo: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 40px rgba(0, 0, 0, 0.55), 0 30px 80px rgba(0, 0, 0, 0.45);
+  --anillo-foco: rgba(var(--ink-rgb), 0.28);
+
   --claude: #D97757;
   --claude-ink: #E8A38B;
   --claude-rgb: 217, 119, 87;
@@ -93,16 +111,38 @@
   --claude-surface-hi: #26211F;
   --claude-surface-focus: #2B2522;
 
-  --font-brand: 'Bruno Ace SC', sans-serif;
-  --font-ui: 'Hanken Grotesk Variable', 'Hanken Grotesk', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  --font-ui: 'Lixbon Brand Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-brand: 'Lixbon Brand Serif', 'Iowan Old Style', Georgia, serif;
+  /* El IDE no usa serif (2026-11-28): los títulos grandes van en la Sans a 600; la serif queda para la web. */
+  --font-display: var(--font-ui);
+  /* Código, terminal y diffs: JetBrains Mono hasta que exista Lixbon Brand Mono (2026-11-28). */
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace;
 
-  --radius: 7px;
-  --radius-pill: 7px;
-  --radius-box: 7px;
+  /* Escala del IDE: 13 metadatos, 14 filas y secundario, 15 chat, 16 entrada de la paleta. */
+  --fs-meta: 13px;
+  --fs-small: 13px;
+  --fs-body: 15px;
+  --fs-chat: 15px;
+  --fs-head: 16px;
+  --fs-title: 18px;
+  /* Escala única de la interfaz (2026-11-28): 12 · 13 · 14 · 15 · 16 · 18 · 20 · 24 · 30. Nada fuera de
+     estos pasos; un tamaño nuevo se elige de aquí. 14 es la interfaz, 15 el texto, 16 el chat. */
+  --fs-h3: 20px;
+  --fs-h2: 20px;
+  --fs-h1: 24px;
+  --fs-display: 24px;
+
+  /* Chevron «abajo» de @lixbon/icons como máscara, para los desplegables que no pintan un <Icono>. */
+  --lx-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-pill: 8px;
+  --radius-box: 8px;
+  --radius-lg: 12px;
   --sidebar-w: 280px;
   --panel-w: 264px;
-  --gap: 6px;
+  --gap: 8px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.3, 1.25, 0.5, 1);
 }
@@ -110,53 +150,84 @@
 [data-theme='light'] {
   color-scheme: light;
 
-  --surface-0: #E6E7DD;
-  --surface-1: #F3F4EB;
-  --surface-2: #F8F9F2;
-  --surface-3: #ECEDE2;
-  --surface-4: #E4E5D8;
-  --surface-5: #DADBCB;
-  --surface-6: #CFD0BE;
-  --code-bg: #FBFBF6;
+  /* Blanco con un punto frío, sin tinte crema (2026-11-28). Más contraste (2026-11-28): el marco se oscurece, los paneles son blanco limpio y cada nivel
+     de relleno se separa más del anterior; los grises de texto bajan un punto. */
+  --surface-0: #E7E9ED;
+  /* Borde propio de los paneles en claro: línea fina neutra, nítida sobre el marco y sobre el panel. */
+  --panel-edge: rgba(16, 18, 23, 0.08);
+  --panel-lift: 0 1px 2px rgba(16, 18, 23, 0.05), 0 4px 12px -6px rgba(16, 18, 23, 0.06);
+  --surface-1: #FFFFFF;
+  --surface-2: #F7F8FA;
+  --surface-3: #EEF0F3;
+  --surface-4: #E4E6EA;
+  --surface-5: #D5D8DE;
+  --surface-6: #C3C7CE;
+  --pop: #FFFFFF;
+  --pop-in: #F7F8FA;
+  --field: #F1F2F5;
+  --field-focus: #EAECEF;
+  --field-error: #FBE7E1;
+  --field-disabled: #EEF0F3;
 
-  --ink: #171713;
-  --ink-rgb: 23, 23, 19;
-  --ink-body: #2E2E28;
-  --ink-soft: #5C5C54;
-  --ink-70: #45453F;
-  --ink-50: #66665E;
-  --ink-35: #85857B;
-  --ink-faint: #B0B0A4;
+  --ink: #101217;
+  --ink-rgb: 16, 18, 23;
+  --ink-body: var(--ink);
+  --ink-soft: #363A42;
+  --ink-muted: #5B606A;
+  --ink-faint: var(--ink-muted);
+  --ink-disabled: #9CA1AA;
+  --linea: rgba(16, 18, 23, 0.12);
 
-  --accent: #5E7014;
-  --accent-deep: #4A5A0C;
-  --accent-soft: rgba(94, 112, 20, 0.12);
+  --brand: #4C5A10;
+  --brand-rgb: 76, 90, 16;
+  --accent: #14161B;
+  --accent-deep: #000000;
+  --accent-soft: rgba(20, 22, 27, 0.08);
+  --accent-rgb: 20, 22, 27;
+  --accent-fill: #14161B;
+  --accent-fill-hover: #000000;
   --on-accent: #FFFFFF;
-  --primary: #171713;
+  --on-accent-fill: #FFFFFF;
+  --accent-tinte: rgba(20, 22, 27, 0.05);
+  --primary: #14161B;
+  --primary-hover: #000000;
   --on-primary: #FFFFFF;
   --on-primary-rgb: 255, 255, 255;
   --run-ink: #3F5410;
-  --info: #1F6FC2;
-  --scrim: rgba(23, 23, 19, 0.28);
-  --shadow-rgb: 23, 23, 19;
-  --danger: #B3321F;
-  --danger-strong: #C0392B;
-  --danger-soft: rgba(179, 50, 31, 0.1);
-  --good: #1E7A38;
-  --good-soft: rgba(30, 122, 56, 0.12);
-  --warn: #8F6410;
-  --warn-soft: rgba(143, 100, 16, 0.12);
-  --accent-rgb: 94, 112, 20;
-  --good-rgb: 30, 122, 56;
-  --danger-rgb: 179, 50, 31;
-  --warn-rgb: 143, 100, 16;
-  --info-rgb: 31, 111, 194;
+
+  --ok: #17703B;
+  --ok-soft: rgba(23, 112, 59, 0.1);
+  --ok-rgb: 23, 112, 59;
+  --info: #3F444D;
+  --info-soft: rgba(16, 18, 23, 0.06);
+  --info-rgb: 63, 68, 77;
+  --warn: #B4460C;
+  --warn-soft: rgba(196, 80, 16, 0.11);
+  --warn-rgb: 180, 70, 12;
+  --attn: #B4460C;
+  --attn-soft: rgba(196, 80, 16, 0.13);
+  --danger: #A1300E;
+  --danger-soft: rgba(161, 48, 14, 0.08);
+  --danger-rgb: 161, 48, 14;
+  --danger-ink: #A1300E;
+  --danger-fill: #C42525;
   --merged: #6B45C8;
   --merged-rgb: 107, 69, 200;
+
+  --code-bg: #F6F7F9;
+  --code-head: #EEF0F3;
+  --code-ink: #1F232A;
+  --code-gutter: #A0A5AE;
+  --code-cita: #6B45C8;
   --diff-add-ink: #1E6B35;
   --diff-del-ink: #9E2F20;
-  --ink-dim: #6E6E64;
-  --ink-mid: #5C5C54;
+
+  --scrim: rgba(16, 18, 23, 0.4);
+  --shadow-rgb: 16, 18, 23;
+  --sombra-panel: 0 1px 2px rgba(16, 18, 23, 0.08), 0 0 0 1px rgba(16, 18, 23, 0.07);
+  --sombra-menu: 0 0 0 1px rgba(16, 18, 23, 0.08), 0 18px 44px rgba(16, 18, 23, 0.16);
+  --sombra-dialogo: 0 0 0 1px rgba(16, 18, 23, 0.08), 0 18px 44px rgba(16, 18, 23, 0.16), 0 30px 80px rgba(16, 18, 23, 0.18);
+
   --claude: #C4562F;
   --claude-ink: #A6431F;
   --claude-rgb: 196, 86, 47;
@@ -187,20 +258,20 @@
 
 .errboundary__card h1 {
   margin: 0 0 4px;
-  font-size: var(--text-input, 18px);
+  font-size: 20px;
   color: var(--danger);
 }
 
 .errboundary__hint {
   margin: 0 0 12px;
-  font-size: var(--text-meta, 13px);
-  color: var(--ink-soft);
+  font-size: 15px;
+  color: var(--ink-muted);
 }
 
 .errboundary__msg,
 .errboundary__stack {
   font-family: var(--font-mono);
-  font-size: var(--text-meta, 12px);
+  font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--bg);
@@ -214,7 +285,7 @@
 .errboundary__stack {
   max-height: 320px;
   overflow: auto;
-  color: var(--ink-soft);
+  color: var(--ink-muted);
 }
 
 .errboundary__actions {
@@ -223,7 +294,7 @@
 }
 
 .errboundary__actions button {
-  font-size: var(--text-meta, 13px);
+  font-size: 15px;
   padding: 6px 14px;
   border-radius: var(--radius-pill);
   color: var(--ink);
@@ -244,6 +315,9 @@
   box-sizing: border-box;
 }
 
+/* `hidden` gana siempre: una clase con display:flex no debe volver a mostrarlo. */
+[hidden]:not([hidden='until-found']) { display: none !important; }
+
 html,
 body,
 #root {
@@ -255,11 +329,20 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: var(--text-meta, 13px);
+  font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow: hidden; /* ventana de app: el scroll vive en los paneles */
 }
+
+/* Ventana de app: el cursor no selecciona la interfaz. Solo se selecciona lo que se lee o se escribe:
+   los chats (agente, ADE, Team), el código y los campos. */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable="true"], .cm-editor, .x-thread, .x-tl, .tmsg, .chatcode, .mdview, .dv, .diffview {
+  -webkit-user-select: text; user-select: text;
+}
+::selection { background: rgba(255, 255, 255, 0.26); color: inherit; }
+[data-theme="light"] ::selection { background: rgba(0, 0, 0, 0.16); }
 
 button {
   font: inherit;
@@ -293,7 +376,7 @@ p {
 .brand {
   font-family: var(--font-brand);
   letter-spacing: 0.04em;
-  font-size: var(--text-input, 30px);
+  font-size: 20px;
 }
 
 .pill-btn {
@@ -303,7 +386,7 @@ p {
   gap: 8px;
   padding: 10px 22px;
   border-radius: var(--radius-pill);
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   transition: opacity 0.15s ease, background 0.15s ease;
 }
@@ -375,7 +458,7 @@ p {
 }
 
 .app-loading__logo {
-  font-size: var(--text-input, 30px);
+  font-size: 20px;
   animation: loading-pulse 1.6s ease-in-out infinite;
 }
 
@@ -436,35 +519,27 @@ p {
   from { opacity: 0; }
 }
 
-/* ── Scrollbars (WebView2) ───────────────────────────────────────────── */
+/* ── Scrollbars (WebView2 y WebKit) ───────────────────────────────────── */
 
-/* Chromium (y por tanto WebView2) ignora TODOS los ::-webkit-scrollbar de un
-   elemento en cuanto este declara scrollbar-width o scrollbar-color, y pinta
-   la barra nativa del sistema. Por eso las superficies con `scrollbar-width:
-   thin` salían con la barra clara de Windows sobre la UI oscura. El estándar
-   va primero y los pseudo-elementos quedan de respaldo. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(var(--ink-rgb), 0.22) transparent;
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
+/* Barra propia: fina, sin flechas, pulgar redondeado y tenue que se marca al pasar por el panel
+   y más al cogerlo. OJO: Chromium ignora TODOS los ::-webkit-scrollbar de un elemento que declare
+   scrollbar-width o scrollbar-color y pinta la barra de Windows (clara y con flechas). Por eso
+   nadie declara esas dos propiedades salvo `scrollbar-width: none` para ocultarla del todo. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+/* La pista se separa 12 px de cada extremo: los paneles tienen radio 12 y la barra pegada a la
+   esquina se salía de la curva. El pulgar nunca entra en la zona redondeada. */
+::-webkit-scrollbar-track { margin: 12px; }
 ::-webkit-scrollbar-thumb {
-  background: var(--border-soft);
-  border-radius: var(--radius-pill);
+  min-height: 32px;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: rgba(var(--ink-rgb), 0.1) padding-box;
 }
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-soft);
-}
+:hover::-webkit-scrollbar-thumb { background-color: rgba(var(--ink-rgb), 0.2); }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(var(--ink-rgb), 0.32); }
+::-webkit-scrollbar-thumb:active { background-color: rgba(var(--ink-rgb), 0.42); }
 
 /* ── Accesibilidad: sin animaciones si el SO lo pide ─────────────────── */
 
@@ -478,11 +553,5 @@ p {
   }
 }
 
-:root {
-  --panel-box: 8px;
-  --panel-text: 20px;
-  --icon-col: 28px;
-  --label-line: 46px;
-  --tree-step: 21px;
-  --menu-box: 6px;
-}
+/* Cifras tabulares en rutas, ramas y comandos de la interfaz (Sans); el código va en --font-mono. */
+.mono, code, pre, kbd, samp, .x-icode { font-variant-numeric: tabular-nums; }

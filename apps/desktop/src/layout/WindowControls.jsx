@@ -21,12 +21,12 @@ export function WindowControls({ flat = false }) {
 
   if (flat) {
     return (
-      <div className="wctl">
-        <button className="wctl__btn" onClick={() => win.minimize()} aria-label="Minimizar" title="Minimizar"><IconMinimize size={18} /></button>
-        <button className="wctl__btn" onClick={() => win.toggleMaximize()} aria-label={maximized ? 'Restaurar' : 'Maximizar'} title={maximized ? 'Restaurar' : 'Maximizar'}>
-          {maximized ? <IconRestore size={18} /> : <IconMaximize size={18} />}
+      <div className="x-wc">
+        <button type="button" onClick={() => win.minimize()} aria-label="Minimizar" title="Minimizar"><IconMinimize size={16} /></button>
+        <button type="button" onClick={() => win.toggleMaximize()} aria-label={maximized ? 'Restaurar' : 'Maximizar'} title={maximized ? 'Restaurar' : 'Maximizar'}>
+          {maximized ? <IconRestore size={16} /> : <IconMaximize size={16} />}
         </button>
-        <button className="wctl__btn wctl__btn--close" onClick={() => win.close()} aria-label="Cerrar" title="Cerrar"><IconClose size={18} /></button>
+        <button type="button" className="x-wc-close" onClick={() => win.close()} aria-label="Cerrar" title="Cerrar"><IconClose size={16} /></button>
       </div>
     );
   }

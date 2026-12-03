@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { listen } from '@tauri-apps/api/event';
 import { gitRun, gitClone } from '../lib/tauri';
+import { GRAPH_FORMAT, parseGraphLog } from '../lib/gitGraph';
 import { streamChatCompletion } from '../lib/stream';
 import { splitThinking } from '../lib/agentProtocol';
 import { claudeAsk } from '../lib/claudeCode';
@@ -275,6 +276,45 @@ export const useGitStore = create((set, get) => ({
       return { name: name.trim(), current: head.trim() === '*' };
     });
   },
+
+  /** El árbol de commits de todas las ramas, del más nuevo al más viejo (gitGraph.js). */
+  graphLog: async (limit = 300) => {
+    const res = await gitRun(['log', '--all', '--topo-order', '--date=iso-strict', GRAPH_FORMAT, '-n', String(limit)]);
+    return res.code === 0 ? parseGraphLog(res.stdout) : [];
+  },
+
+  /**
+   * Ramas locales y remotas con su seguimiento: [{ name, remote, current, upstream, ahead, behind,
+   * gone, date, subject, short }].
+   */
+  branchList: async () => {
+    const F = ['%(refname)', '%(refname:short)', '%(HEAD)', '%(upstream:short)', '%(upstream:track)', '%(committerdate:iso-strict)', '%(subject)', '%(objectname:short)'].join('%1f');
+    const res = await gitRun(['for-each-ref', `--format=${F}`, '--sort=-committerdate', 'refs/heads', 'refs/remotes']);
+    if (res.code !== 0) return [];
+    return res.stdout.split('\n').filter(Boolean).map((l) => {
+      const [ref = '', name = '', head, upstream, track, date, subject, short] = l.split('\x1f');
+      const n = (re) => Number(re.exec(track ?? '')?.[1] ?? 0);
+      return {
+        name, remote: ref.startsWith('refs/remotes/'), current: head === '*', upstream: upstream || null,
+        ahead: n(/ahead (\d+)/), behind: n(/behind (\d+)/), gone: /gone/.test(track ?? ''), date, subject, short,
+      };
+    }).filter((b) => b.name && !b.name.endsWith('/HEAD') && b.name !== 'origin');
+  },
+
+  /** Una orden de git sobre ramas; refresca y devuelve { ok, error }. */
+  branchOp: async (args) => {
+    const res = await gitRun(args);
+    useOutputStore.getState().append('Git', [`$ git ${args.join(' ')}`, res.stdout, res.stderr].filter((x) => x && x.trim()).join('\n'));
+    await get().refresh();
+    return res.code === 0 ? { ok: true } : { ok: false, error: (res.stderr || res.stdout).trim() || `git ${args[0]} falló.` };
+  },
+  createBranch: (name, from = null) => get().branchOp(['checkout', '-b', name, ...(from ? [from] : [])]),
+  renameBranch: (from, to) => get().branchOp(['branch', '-m', from, to]),
+  deleteBranch: (name, force = false) => get().branchOp(['branch', force ? '-D' : '-d', name]),
+  mergeBranch: (name) => get().branchOp(['merge', '--no-edit', name]),
+  publishBranch: (name) => get().branchOp(['push', '-u', 'origin', name]),
+  /** Una rama remota se trae como local que la sigue. */
+  trackBranch: (remote) => get().branchOp(['checkout', '--track', remote]),
 
   /** Cambia (o crea) de rama y refresca. Devuelve { ok, error }. */
   checkout: async (name, create = false) => {

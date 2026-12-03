@@ -9,6 +9,8 @@ export function Gutter({ dir = 'x', sizeKey, invert = false, onDoubleClick }) {
 
   const start = (e) => {
     e.preventDefault();
+    const handle = e.currentTarget;
+    handle.classList.add('is-dragging');
     const { sizes, setSize, persistSizes } = useWorkbenchStore.getState();
     const origin = dir === 'x' ? e.clientX : e.clientY;
     const initial = sizes[sizeKey];
@@ -22,6 +24,7 @@ export function Gutter({ dir = 'x', sizeKey, invert = false, onDoubleClick }) {
       });
     };
     const up = () => {
+      handle.classList.remove('is-dragging');
       document.body.classList.remove('is-resizing-x', 'is-resizing-y');
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);

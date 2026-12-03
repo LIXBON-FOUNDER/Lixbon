@@ -44,6 +44,14 @@ import { makeClaudeStore } from './claudeSession';
 import { orchPromptSection, isLxoCommand } from './orchStore';
 import { questionOf } from '../lib/docBlocks';
 
+/** Nivel de razonamiento del menú del modelo → `think` del gateway (null = que decida él). */
+export function thinkFor(reasoning) {
+  if (reasoning === 'off') return false;
+  if (reasoning === 'on') return true;
+  if (reasoning === 'low' || reasoning === 'medium' || reasoning === 'high') return reasoning;
+  return null;
+}
+
 /** Categoría de permisos de una herramienta (Ajustes → Agente y permisos). */
 export function toolCategory(tool) {
   if (tool.startsWith('mcp__')) return 'mcp';
@@ -218,6 +226,8 @@ function makeChatStore() {
     messages: [], // { role: 'user'|'assistant'|'error'|'tool', content, sources?, tool?, args?, ok?, change? }
     conversationId: null,
     conversationTitle: '', // lo pone el auto-título; se ve en la cabecera del panel
+    contextUsage: null, // { used, total, breakdown, turn } del último turno (lo manda el gateway)
+    loadError: null, // { id, message } si falló abrir una conversación; el panel lo muestra como estado vacío
     streaming: false,
     chatMode: initialMode(),
     // Por defecto el agente escribe directo (petición del diseño); en Ajustes
@@ -271,7 +281,7 @@ function makeChatStore() {
         otra sigue; si no, se reutiliza esta. */
     newConversation: () => {
       if (get().streaming || get().pendingApproval || get().pendingQuestion) { spawnSession(); return; }
-      set({ messages: [], conversationId: null, conversationTitle: '' });
+      set({ messages: [], conversationId: null, conversationTitle: '', loadError: null, contextUsage: null });
     },
 
     loadConversation: async (id) => {
@@ -284,11 +294,10 @@ function makeChatStore() {
       try {
         res = await api.get(`/api/conversations/${id}/messages`);
       } catch (err) {
+        // Un único error (el último): reintentar no apila avisos iguales.
         set({
-          messages: [...get().messages, {
-            role: 'error',
-            content: `No se pudo cargar la conversación: ${err?.message || err}`,
-          }],
+          messages: [], conversationId: null, conversationTitle: '', contextUsage: null,
+          loadError: { id, message: String(err?.message || err) },
         });
         return;
       }
@@ -317,6 +326,7 @@ function makeChatStore() {
         conversationId: id,
         conversationTitle: res.conversation?.title || '',
         messages,
+        loadError: null, contextUsage: null,
       });
     },
 
@@ -398,6 +408,13 @@ function makeChatStore() {
       // Archivos mencionados con @ en el chat. En modo agente se pasan como
       // REFERENCIA (el agente los lee con read_file); en chat normal se inyecta
       // su contenido para que el modelo razone sobre ellos.
+      // Carpetas e integraciones mencionadas con el «+»: van como referencia en los dos modos.
+      const refs = (mentions || []).filter((m) => m.kind === 'folder' || m.kind === 'integration');
+      if (refs.length) {
+        const lines = refs.map((m) => (m.kind === 'folder' ? `- carpeta \`${m.rel || m.path}\`` : `- integración (servidor MCP) «${m.name}»`)).join('\n');
+        modelText = `(El usuario se refiere a:\n${lines}\n)\n\n` + modelText;
+      }
+      mentions = (mentions || []).filter((m) => m.kind !== 'folder' && m.kind !== 'integration');
       if (Array.isArray(mentions) && mentions.length) {
         if (agentActive) {
           const list = mentions.map((m) => `- ${m.rel || m.path}`).join('\n');
@@ -509,7 +526,7 @@ function makeChatStore() {
             serverUrl,
             apiKey,
             model: currentModel,
-            think: modelThink(useSessionsStore.getState().activeKey, currentModel, appState.availableModels.find((model) => model.id === currentModel)),
+            think: thinkFor(useAppStore.getState().reasoning),
             messages: [...systemMsg, ...fitted.messages],
             conversationId: convId,
             signal,
@@ -533,6 +550,12 @@ function makeChatStore() {
             },
             onToolCalls: (tc) => { nativeCalls = tc.map(nativeCallToInternal); },
             onSources: (sources) => patchLast({ sources }),
+            onUsage: (usage, ctx) => set({ contextUsage: {
+              used: ctx?.used ?? (usage?.prompt_tokens || 0) + (usage?.completion_tokens || 0),
+              total: ctx?.num_ctx || null,
+              breakdown: ctx?.breakdown || null,
+              turn: { input: usage?.prompt_tokens || 0, cached: usage?.prompt_tokens_details?.cached_tokens || 0, output: usage?.completion_tokens || 0 },
+            } }),
           });
 
           const { thinking, visible } = splitThinking(raw);
@@ -674,7 +697,7 @@ function makeChatStore() {
             // Fila "en curso" (spinner) que se resuelve in-place al terminar:
             // es la animación de "el agente está ejecutando una acción".
             const pendingIndex = get().messages.length;
-            pushMsg({ role: 'tool', tool: call.tool, args: call.args, pending: true });
+            pushMsg({ role: 'tool', tool: call.tool, args: call.args, pending: true, startedAt: Date.now() });
             const startedAt = Date.now();
             const result = await get()._runTool(workspaceRoot, call, chatMode);
             set({

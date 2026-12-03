@@ -53,10 +53,10 @@ export function CommandAllowlist({ list, onChange, commandPolicy }) {
   const verdict = probe.trim() ? commandVerdict(probe, list) : null;
 
   return (
-    <section className="ssec rise rise--3">
+    <section className="ssec rise rise--3" id="allow-section">
       <SectionHead
         label={`Comandos permitidos sin preguntar · ${list.length}`}
-        hint="Cuentan el comando exacto o cualquiera que empiece por él: «cargo test» permite también «cargo test --release»."
+        hint="Vale el comando y lo que empiece por él: «cargo test» incluye «cargo test --release»."
       >
         {!isDefault && <button className="lk" onClick={() => onChange(DEFAULT_CMD_ALLOWLIST)}>Restaurar predeterminados</button>}
       </SectionHead>
@@ -66,8 +66,8 @@ export function CommandAllowlist({ list, onChange, commandPolicy }) {
           <span className="allow__notice">
             <IconWarn size={13} />
             {commandPolicy === 'allow'
-              ? 'Ahora «Ejecutar comandos» está en Permitir: el agente ya ejecuta sin preguntar y esta lista no se usa.'
-              : 'Ahora «Ejecutar comandos» está en Nunca: el agente no ejecuta comandos y esta lista no se usa.'}
+              ? '«Ejecutar comandos» está en Permitir, así que esta lista no hace falta.'
+              : '«Ejecutar comandos» está en Nunca, así que esta lista no se usa.'}
           </span>
         )}
 
@@ -75,6 +75,7 @@ export function CommandAllowlist({ list, onChange, commandPolicy }) {
           <div className="field field--strong allow__input">
             <IconTerminal size={13} />
             <input
+              id="allow-input"
               className="mono"
               value={draft}
               placeholder="Añadir un comando, por ejemplo npm run lint"
@@ -87,7 +88,7 @@ export function CommandAllowlist({ list, onChange, commandPolicy }) {
         </div>
         {draftProblem && <span className="srow__hint is-warn">{draftProblem}</span>}
 
-        {list.length === 0 && <span className="srow__hint">La lista está vacía: el agente preguntará antes de cada comando.</span>}
+        {list.length === 0 && <span className="srow__hint">Lista vacía: el agente preguntará antes de cada comando.</span>}
 
         <div className="allow__groups">
           {multi.map((g) => (

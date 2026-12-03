@@ -22,7 +22,7 @@ export function Rombos({ prioridad = 0, size = 16 }) {
  *  llena con marca (hecho) o tachada (cancelado). El color es el del estado. */
 export function Casilla({ estado, size = 16 }) {
   const tipo = estado?.tipo || 'pendiente';
-  const color = estado?.color || 'var(--ink-35)';
+  const color = estado?.color || 'var(--ink-faint)';
   const nombre = estado?.nombre || '';
   if (tipo === 'hecho') {
     return (

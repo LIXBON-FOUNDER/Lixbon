@@ -1,9 +1,8 @@
-import { FileIcon } from '@lixbon/icons/file-icons';
 // FileTree.jsx — explorador de archivos del workspace (panel izquierdo).
 // Clic en un archivo → se abre en una pestaña del editor. Clic
 // derecho → menú contextual (nuevo, renombrar, duplicar, copiar ruta, revelar,
 // eliminar). La carpeta raíz vive en appStore.workspaceRoot (la fija openWorkspace).
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ask } from '@tauri-apps/plugin-dialog';
 import {
   readDir, createNewEntry, renameEntry, deleteEntry, duplicateEntry,
@@ -13,17 +12,24 @@ import { useFileViewStore } from '../../store/fileViewStore';
 import { useAppStore } from '../../store/appStore';
 import { useGitStore } from '../../store/gitStore';
 import { useProblemsStore } from '../../store/problemsStore';
+import { FileIcon } from '../../editor/FileIcon';
 import {
   IconFolder,
   IconFolderOpen,
   IconFilePlus,
   IconFolderPlus,
   IconRefresh,
-  IconChevron,
+  IconChevronDown,
   IconChevronRight,
 } from '../../components/Icons';
 
-const fileIcon = (nombre) => <FileIcon nombre={nombre} size={16} />;
+// Líneas del árbol (tablero «IDE · Editor con agente»): caja a 8 px, texto a 20 y un
+// nivel = una columna de 21 px (la flecha del hijo queda bajo la carpeta del padre).
+const ROW_PAD = 12;
+const LEVEL = 21;
+const GIT_TONE = { M: 'var(--warn)', A: 'var(--ok)', U: 'var(--ok)', D: 'var(--danger)', R: 'var(--info)' };
+
+const norm = (p) => p.replace(/[\\/]+/g, '/').toLowerCase();
 
 function baseName(path) {
   return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
@@ -32,24 +38,9 @@ function baseName(path) {
 export function FileTree() {
   const { peek, remap, clearUnder, peekedPath: activePath } = useFileViewStore();
   const rootPath = useAppStore((s) => s.workspaceRoot);
+  const gitChanges = useGitStore((s) => s.changes);
+  const problems = useProblemsStore((s) => s.problems);
   const openWorkspace = useAppStore((s) => s.openWorkspace);
-  const changes = useGitStore(state => state.snapshotRoot === rootPath ? state.changes : null);
-  const prefix = useGitStore(state => state.snapshotRoot === rootPath ? state.snapshotPrefix : null);
-  const problems = useProblemsStore(state => state.problems);
-  const changeByPath = useMemo(() => new Map((prefix === null ? [] : changes || []).filter(change=>change.path.replace(/\\/g,'/').startsWith(prefix)).map(change => {
-    const code = `${change.index}${change.wt}`;
-    const mark = change.untracked ? 'U' : code.includes('U') || ['AA','DD'].includes(code) ? '!' : ['A','R','D','M'].find(value => code.includes(value)) || '?';
-    return [change.path.replace(/\\/g,'/').slice(prefix.length), mark];
-  })), [changes, prefix]);
-  const errorsByPath = useMemo(() => {
-    const counts = new Map();
-    for (const problem of problems) if (problem.severity === 'error') counts.set(problem.path, (counts.get(problem.path) || 0) + 1);
-    return counts;
-  }, [problems]);
-  const relative = path => {
-    const base=rootPath.replace(/[\\/]+$/,'');
-    return path.startsWith(`${base}/`) || path.startsWith(`${base}\\`) ? path.slice(base.length+1).replace(/\\/g,'/') : null;
-  };
 
   const [treeData, setTreeData] = useState([]);
   const [expandedDirs, setExpandedDirs] = useState({});
@@ -68,6 +59,7 @@ export function FileTree() {
   // Menú contextual: { x, y, entry, parent } (entry=null → área raíz)
   const [ctxMenu, setCtxMenu] = useState(null);
   const menuRef = useRef(null);
+  const treeRef = useRef(null);
 
   // Nodo seleccionado (destino de la tecla Supr): { entry, parent }
   const [selected, setSelected] = useState(null);
@@ -213,7 +205,7 @@ export function FileTree() {
   };
 
   useEffect(() => {
-    const onCreate = (e) => startCreateIn(createParent(), e.detail?.type === 'dir' ? 'dir' : 'file');
+    const onCreate = (e) => !treeRef.current?.closest('[inert]') && startCreateIn(createParent(), e.detail?.type === 'dir' ? 'dir' : 'file');
     window.addEventListener('lixbon:explorer-create', onCreate);
     return () => window.removeEventListener('lixbon:explorer-create', onCreate);
   });
@@ -263,6 +255,7 @@ export function FileTree() {
     const isTyping = (el) =>
       !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
     const onKey = (e) => {
+      if (treeRef.current?.closest('[inert]')) return; // árbol de un modo retenido e inerte
       if (e.key === 'Escape') { setSelected(null); return; }
       if (e.key === 'Delete' && selected && !isTyping(document.activeElement)) {
         e.preventDefault();
@@ -435,22 +428,40 @@ export function FileTree() {
     </form>
   );
 
+  // Lo que la fila dice a la derecha: los errores del archivo (rojo) o su estado en git.
+  const gitLetter = (c) => (c.untracked ? 'U' : c.wt !== ' ' ? c.wt : c.index);
+  const gitByPath = new Map(gitChanges.map((c) => [norm(`${rootPath}/${c.path}`), gitLetter(c)]));
+  const problemsByPath = new Map();
+  for (const p of problems) {
+    if (p.severity !== 'error') continue;
+    const k = norm(p.path);
+    problemsByPath.set(k, (problemsByPath.get(k) || 0) + 1);
+  }
+  const trailing = (path) => {
+    const n = problemsByPath.get(norm(path));
+    if (n) return <span className="x-r" style={{ color: 'var(--danger)' }}>{n}</span>;
+    const g = gitByPath.get(norm(path));
+    return g ? <span className="x-r" style={{ color: GIT_TONE[g] || 'var(--ink-muted)' }}>{g}</span> : null;
+  };
+
   const renderEntries = (entries, depth = 0, parentPath = rootPath) =>
     entries.map((entry) => {
-      const indent = `calc(var(--panel-text) - var(--panel-box) + ${depth} * var(--tree-step))`;
+      const indent = ROW_PAD + depth * LEVEL;
 
       if (renaming?.path === entry.path) {
-        return <div key={entry.path}>{renameForm(indent)}</div>;
+        return <div key={entry.path} className="x-tree-group">{renameForm(indent)}</div>;
       }
 
       if (entry.is_dir) {
         const isExpanded = !!expandedDirs[entry.path];
         const children = dirChildren[entry.path] || [];
         return (
-          <div key={entry.path}>
+          <div key={entry.path} className="x-tree-group">
             <div
-              className={`filetree__node ${selected?.entry.path === entry.path ? 'is-active' : ''} ${dropTarget === entry.path ? 'is-drop-target' : ''}`}
+              className={`x-row x-tree-row ${selected?.entry.path === entry.path ? 'on' : ''} ${dropTarget === entry.path ? 'is-drop-target' : ''}`}
               style={{ paddingLeft: indent }}
+              role="treeitem"
+              aria-expanded={isExpanded}
               draggable
               onDragStart={(e) => startDrag(e, entry, parentPath)}
               onDragOver={(e) => onDirDragOver(e, entry.path)}
@@ -459,25 +470,31 @@ export function FileTree() {
               onClick={() => { setSelected({ entry, parent: parentPath }); toggleDirectory(entry.path); }}
               onContextMenu={(e) => { setSelected({ entry, parent: parentPath }); openCtxMenu(e, entry, parentPath); }}
             >
-              {isExpanded ? <IconChevron className="filetree__chevron" size={13} open /> : <IconChevronRight className="filetree__chevron" size={13} />}
-              {isExpanded ? <IconFolderOpen size={15} /> : <IconFolder size={15} />}
-              <span className="filetree__label">{entry.name}</span>
-              <span className="filetree__node-actions">
+              {isExpanded ? <IconChevronDown size={15} className="x-tree-chev" /> : <IconChevronRight size={15} className="x-tree-chev" />}
+              {isExpanded ? <IconFolderOpen size={18} className="x-tree-dir" /> : <IconFolder size={18} className="x-tree-dir" />}
+              <span className="x-tx">{entry.name}</span>
+              <span className="x-tree-actions">
                 <button
+                  type="button"
+                  className="x-ib"
                   title="Nuevo archivo"
+                  aria-label={`Nuevo archivo en ${entry.name}`}
                   onClick={(e) => { e.stopPropagation(); startCreateIn(entry.path, 'file'); }}
                 >
-                  <IconFilePlus size={13} />
+                  <IconFilePlus size={14} />
                 </button>
                 <button
+                  type="button"
+                  className="x-ib"
                   title="Nueva carpeta"
+                  aria-label={`Nueva carpeta en ${entry.name}`}
                   onClick={(e) => { e.stopPropagation(); startCreateIn(entry.path, 'dir'); }}
                 >
-                  <IconFolderPlus size={13} />
+                  <IconFolderPlus size={14} />
                 </button>
               </span>
             </div>
-            {inlineForm(entry.path, `calc(var(--panel-text) - var(--panel-box) + ${depth + 1} * var(--tree-step))`)}
+            {inlineForm(entry.path, indent + LEVEL)}
             {isExpanded && children.length > 0 && renderEntries(children, depth + 1, entry.path)}
           </div>
         );
@@ -486,8 +503,10 @@ export function FileTree() {
       return (
         <div
           key={entry.path}
-          className={`filetree__node ${activePath === entry.path || selected?.entry.path === entry.path ? 'is-active' : ''}`}
+          className={`x-row x-tree-row ${activePath === entry.path || selected?.entry.path === entry.path ? 'on' : ''}`}
           style={{ paddingLeft: indent }}
+          role="treeitem"
+          aria-selected={activePath === entry.path}
           draggable
           onDragStart={(e) => startDrag(e, entry, parentPath)}
           onDragOver={onLeafDragOver}
@@ -495,9 +514,10 @@ export function FileTree() {
           onClick={() => { setSelected({ entry, parent: parentPath }); handleSelectFile(entry.path, entry.name); }}
           onContextMenu={(e) => { setSelected({ entry, parent: parentPath }); openCtxMenu(e, entry, parentPath); }}
         >
-          <span className="filetree__chevron-slot" aria-hidden="true" />{fileIcon(entry.name)}
-          <span className="filetree__label">{entry.name}</span>
-          <span className="filetree__badges">{changeByPath.has(relative(entry.path)) && <span className="filetree__git" data-status={changeByPath.get(relative(entry.path))} title="Estado de Git">{changeByPath.get(relative(entry.path))}</span>}{errorsByPath.has(entry.path) && <span className="filetree__errors" title={`${errorsByPath.get(entry.path)} errores`}>{errorsByPath.get(entry.path)}</span>}</span>
+          <span className="x-tree-gap" />
+          <FileIcon name={entry.name} size={18} />
+          <span className="x-tx">{entry.name}</span>
+          {trailing(entry.path)}
         </div>
       );
     });
@@ -516,34 +536,24 @@ export function FileTree() {
   }
 
   return (
-    <div className="filetree">
-      <div className="filetree__toolbar">
-        <span className="filetree__root-name" title={rootPath}>{baseName(rootPath)}</span>
-        <span className="filetree__actions">
-          <button
-            className="icon-btn"
-            title={`Nuevo archivo en ${baseName(createParent())}`}
-            onClick={() => startCreateIn(createParent(), 'file')}
-          >
-            <IconFilePlus size={15} />
-          </button>
-          <button
-            className="icon-btn"
-            title={`Nueva carpeta en ${baseName(createParent())}`}
-            onClick={() => startCreateIn(createParent(), 'dir')}
-          >
-            <IconFolderPlus size={15} />
-          </button>
-          <button className="icon-btn" title="Refrescar" onClick={loadRoot}>
-            <IconRefresh size={15} />
-          </button>
-          <button className="icon-btn" title="Cambiar carpeta" onClick={handleOpenFolder}>
-            <IconFolderOpen size={15} />
-          </button>
-        </span>
+    <div className="filetree" ref={treeRef}>
+      <div className="x-ph">
+        <span className="t" title={rootPath}>{baseName(rootPath)}</span>
+        <button
+          type="button"
+          className="x-ib"
+          title={`Nuevo archivo en ${baseName(createParent())}`}
+          aria-label="Nuevo archivo"
+          onClick={() => startCreateIn(createParent(), 'file')}
+        >
+          <IconFilePlus size={15} />
+        </button>
+        <button type="button" className="x-ib" title="Refrescar" aria-label="Refrescar" onClick={loadRoot}>
+          <IconRefresh size={15} />
+        </button>
       </div>
 
-      {inlineForm(rootPath, 10)}
+      {inlineForm(rootPath, ROW_PAD)}
       {error && <p className="filetree__hint">{error}</p>}
 
       <div

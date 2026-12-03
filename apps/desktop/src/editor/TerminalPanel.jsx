@@ -16,8 +16,9 @@ import { watchTheme } from './themeMode';
 import { Select } from '../components/Select';
 import { IconX, IconPlus } from '../components/Icons';
 
-export const FONT = "'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace";
-export const TERMINAL_FONT_SIZE = 13;
+// Monoespaciada en la terminal: xterm reparte cada carácter en su celda y una proporcional deja
+// huecos («W i n d o w s»). JetBrains Mono mientras no exista Lixbon Brand Mono (2026-11-28).
+export const FONT = "'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace";
 
 const SHELLS = [
   { id: 'powershell', label: 'PowerShell' },
@@ -35,15 +36,16 @@ function TerminalInstance({ session, active }) {
     const term = new Terminal({
       theme: currentXtermTheme(),
       fontFamily: FONT,
-      fontSize: TERMINAL_FONT_SIZE,
+      fontSize: 14,
       lineHeight: 1.2,
       letterSpacing: 0,
       fontWeight: 400,
-      fontWeightBold: 700,
+      fontWeightBold: 600,
       cursorBlink: true,
       cursorStyle: 'bar',
       scrollback: 5000,
       allowProposedApi: true,
+      allowTransparency: true,
       // Dibuja bloques y líneas (logo de Claude Code, separadores ─) como
       // formas en vez de glifos de la fuente: con la fuente quedan huecos.
       customGlyphs: true,
@@ -62,7 +64,7 @@ function TerminalInstance({ session, active }) {
 
     // xterm mide la celda al abrir: si la fuente aún no cargó, mide la de
     // reserva y las columnas quedan desalineadas.
-    const opened = document.fonts.load(`12.5px ${FONT}`).catch(() => {}).then(() => {
+    const opened = Promise.race([document.fonts.load(`14px ${FONT}`), new Promise((r) => setTimeout(r, 400))]).catch(() => {}).then(() => {
       if (disposed) return;
       term.open(hostRef.current);
       // customGlyphs solo aplica con el renderer WebGL; el DOM usa la fuente.
@@ -79,23 +81,31 @@ function TerminalInstance({ session, active }) {
       try {
         await opened;
         if (disposed) return;
+        // Se escucha ANTES de abrir el PTY (con un id propio): el prompt y lo primero que
+        // escribe el shell ya no se pierden mientras se registraba el oyente.
+        const wanted = `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        const ended = () => term.write('\r\n\x1b[90m[sesión finalizada]\x1b[0m\r\n');
+        unlistenOut = await listen(`term:out:${wanted}`, (e) => term.write(e.payload));
+        unlistenExit = await listen(`term:exit:${wanted}`, ended);
+        if (disposed) return;
+        try { fit.fit(); } catch { /* aún sin tamaño */ }
         // cwd explícito: el PTY nace con él y ya no se puede cambiar.
-        const id = await termOpen(session.shell, session.cwd || useAppStore.getState().workspaceRoot || null);
+        const id = await termOpen(session.shell, session.cwd || useAppStore.getState().workspaceRoot || null, { id: wanted, cols: term.cols, rows: term.rows });
         if (disposed) { termClose(id).catch(() => {}); return; }
         idRef.current = id;
         setSessionId(session.key, id);
-
-        try { fit.fit(); } catch { /* aún sin tamaño */ }
+        if (id !== wanted) {
+          // Un host anterior que no acepta el id: se escucha el suyo.
+          unlistenOut?.(); unlistenExit?.();
+          unlistenOut = await listen(`term:out:${id}`, (e) => term.write(e.payload));
+          unlistenExit = await listen(`term:exit:${id}`, ended);
+        }
         termResize(id, term.cols, term.rows).catch(() => {});
 
         const pending = useTerminalStore.getState().takePending(session.key);
         if (pending) termWrite(id, pending + '\r').catch(() => {});
 
         term.onData((data) => termWrite(id, data).catch(() => {}));
-        unlistenOut = await listen(`term:out:${id}`, (e) => term.write(e.payload));
-        unlistenExit = await listen(`term:exit:${id}`, () =>
-          term.write('\r\n\x1b[90m[sesión finalizada]\x1b[0m\r\n'),
-        );
       } catch (e) {
         term.write(`\r\n\x1b[31mNo se pudo abrir el terminal: ${e}\x1b[0m\r\n`);
       }
@@ -143,25 +153,17 @@ export function TerminalTabs() {
   const root = useAppStore((s) => s.workspaceRoot);
   const sessions = allSessions.filter((s) => s.cwd === (root || null));
   return (
-    <div className="terminal-tabs">
+    <div className="x-dock-tools">
       {sessions.map((s, i) => (
-        <button
-          key={s.key}
-          className={`terminal-tab ${s.key === activeKey ? 'is-active' : ''}`}
-          onClick={() => setActive(s.key)}
-        >
-          <span className="terminal-tab__label">{s.title}{sessions.length > 1 && <span className="terminal-tab__n">{i + 1}</span>}</span>
-          <span
-            className="terminal-tab__close"
-            onClick={(e) => { e.stopPropagation(); closeSession(s.key); }}
-            title="Cerrar terminal"
-          >
-            <IconX size={12} />
-          </span>
-        </button>
+        <div key={s.key} className={`x-tab x-tab--sm x-edtab ${s.key === activeKey ? 'on' : ''}`} role="tab" tabIndex={0} aria-selected={s.key === activeKey} onClick={() => setActive(s.key)} onKeyDown={(e) => { if (e.key === 'Enter') setActive(s.key); }}>
+          {s.title}{sessions.length > 1 && <span className="x-dock-meta">{i + 1}</span>}
+          <button type="button" className="x-edtab-x" onClick={(e) => { e.stopPropagation(); closeSession(s.key); }} aria-label={`Cerrar ${s.title}`} title="Cerrar terminal">
+            <IconX size={13} />
+          </button>
+        </div>
       ))}
-      <button className="ic" onClick={() => addSession()} title="Nuevo terminal (Ctrl Shift `)">
-        <IconPlus size={14} />
+      <button type="button" className="x-ib" onClick={() => addSession()} title="Nueva terminal (Ctrl Mayús `)" aria-label="Nueva terminal">
+        <IconPlus size={15} />
       </button>
       <Select
         className="select--compact terminal-tabs__shell"

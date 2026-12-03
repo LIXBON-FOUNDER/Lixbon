@@ -124,7 +124,7 @@ export function InlineEdit({ path, relPath, onClose }) {
   if (phase === 'review') {
     return (
       <div className="inlineedit inlineedit--review" style={{ top }}>
-        <LogoMark size={12} />
+        <LogoMark size={14} />
         <span className="inlineedit__label">{prompt}</span>
         <button className="btn btn--accent btn--sm" onClick={accept}>Aceptar <kbd>Ctrl ↵</kbd></button>
         <button className="btn btn--ghost btn--sm" onClick={reject}>Rechazar <kbd>Esc</kbd></button>
@@ -134,7 +134,7 @@ export function InlineEdit({ path, relPath, onClose }) {
 
   return (
     <div className="inlineedit" style={{ top }}>
-      <LogoMark size={phase === 'running' ? 14 : 13} motion={phase === 'running' ? 'talla' : undefined} />
+      <LogoMark size={phase === 'running' ? 14 : 13} working={phase === 'running'} />
       <input
         ref={inputRef}
         autoFocus

@@ -1,4 +1,3 @@
-import { FileIcon } from '@lixbon/icons/file-icons';
 // EditorArea.jsx — pestañas, ruta y editor del archivo activo.
 import { useEffect, useMemo, useState } from 'react';
 import { useFileViewStore } from '../store/fileViewStore';
@@ -13,7 +12,9 @@ import { useBaseline } from '../store/reviewStore';
 import { useProblemsStore } from '../store/problemsStore';
 import { diffHunks, diffStats } from '../lib/lineDiff';
 import { LogoMark } from '../components/Logo';
-import { IconX, IconChevronRight, IconChevronUp, IconChevronDown, IconFolderOpen } from '../components/Icons';
+import { IconX, IconChevronRight, IconChevronUp, IconChevronDown, IconFolderOpen, IconSplit } from '../components/Icons';
+import { FileIcon } from './FileIcon';
+import { chordForCommand, prettyChord } from '../lib/keymap';
 import { runCommand } from '../lib/commands';
 import { McpDetail } from '../sections/Extensions/McpDetail';
 import { FilePreview, VisualFrame } from './FilePreview';
@@ -50,22 +51,24 @@ function ReviewBar({ path, baseline, content }) {
   const { added, removed } = diffStats(hunks);
   if (!hunks.length) return null;
   return (
-    <div className="reviewbar">
-      <span className="dot dot--accent" />
-      <span className="reviewbar__text">
+    <div className="x-review">
+      <LogoMark size={15} />
+      <span className="x-review-t">
         {baseline === null ? 'El agente creó este archivo' : 'El agente cambió este archivo'}
-        <span className="mono reviewbar__meta">{hunks.length} {hunks.length === 1 ? 'bloque' : 'bloques'} · <em className="is-add">+{added}</em> <em className="is-del">−{removed}</em></span>
+        <span className="x-review-m">{hunks.length} {hunks.length === 1 ? 'bloque' : 'bloques'} · <span className="x-add">+{added}</span> <span className="x-del">−{removed}</span></span>
       </span>
-      <button className="ic" onClick={() => onReview(path, 'prev')} title="Bloque anterior (Alt ↑)"><IconChevronUp size={14} /></button>
-      <button className="ic" onClick={() => onReview(path, 'next')} title="Bloque siguiente (Alt ↓)"><IconChevronDown size={14} /></button>
-      <div className="panelhead__fill" />
-      <button className="lk" onClick={() => onReview(path, 'rejectAll')} title="Ctrl Mayús ⌫">Rechazar todo</button>
-      <button className="btn btn--accent btn--sm" onClick={() => onReview(path, 'acceptAll')}>Aceptar todo <kbd>Ctrl ↵</kbd></button>
+      <button type="button" className="x-ib" onClick={() => onReview(path, 'prev')} title="Bloque anterior (Alt ↑)" aria-label="Bloque anterior"><IconChevronUp size={15} /></button>
+      <button type="button" className="x-ib" onClick={() => onReview(path, 'next')} title="Bloque siguiente (Alt ↓)" aria-label="Bloque siguiente"><IconChevronDown size={15} /></button>
+      <span className="x-vacio" />
+      <button type="button" className="x-btn x-gho x-sm" onClick={() => onReview(path, 'rejectAll')} title="Ctrl Mayús Retroceso">Rechazar todo</button>
+      <button type="button" className="x-btn x-pri x-sm" onClick={() => onReview(path, 'acceptAll')} title="Ctrl Enter">Aceptar todo</button>
     </div>
   );
 }
 
-function Tabs() {
+// Pestañas del tablero: icono del lenguaje, nombre y un punto si hay cambios sin guardar;
+// el aspa aparece al pasar por encima. El agente que edita el archivo lo marca con la ola.
+function Tabs({ canSplit, split, onSplit }) {
   const { tabs, activePath, activate, close, agentTouched } = useFileViewStore();
   const streaming = useChatStore((s) => s.streaming);
   const now = Date.now();
@@ -75,61 +78,69 @@ function Tabs() {
   });
 
   return (
-    <div className="edtabs" role="tablist" aria-label="Archivos abiertos">
+    <div className="x-tabs" role="tablist" aria-label="Archivos abiertos">
       {tabs.map((t) => {
         const dirty = !t.loading && t.content !== t.saved;
         const byAgent = streaming && agentTouched[t.path] && now - agentTouched[t.path] < AGENT_MARK_MS;
+        const on = t.path === activePath;
         return (
           <div
             key={t.path}
-            className={`edtab ${t.path === activePath ? 'is-active' : ''}`}
             role="tab"
-            aria-label={`${t.name}${dirty ? ', sin guardar' : ''}`}
-            aria-selected={t.path === activePath}
-            tabIndex={t.path === activePath ? 0 : -1}
-            onKeyDown={event=>{
-              if(event.target!==event.currentTarget)return;
-              const current=tabs.findIndex(tab=>tab.path===t.path);
-              const next=event.key==='ArrowRight'?(current+1)%tabs.length:event.key==='ArrowLeft'?(current+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;
-              if(next!==null){event.preventDefault();activate(tabs[next].path);event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next]?.focus();}
-            }}
+            tabIndex={on ? 0 : -1}
+            aria-selected={on}
+            className={`x-tab x-edtab ${on ? 'on' : ''}`}
             onClick={() => activate(t.path)}
+            onKeyDown={(e) => { if (e.key === 'Enter') activate(t.path); }}
             onAuxClick={(e) => { if (e.button === 1) closeTab(t.path); }}
             title={t.path}
           >
-            <FileIcon nombre={t.path} size={16} /><span className="edtab__name">{t.name}</span>
-            {byAgent && <span className="dot dot--accent dot--pulse" title="El agente editó este archivo" />}
+            {t.virtual ? null : <FileIcon name={t.name} size={18} />}
+            {t.name}
+            {byAgent && <LogoMark size={14} working />}
             <button
-              className={`edtab__close ${dirty ? 'is-dirty' : ''}`}
+              type="button"
+              className={`x-edtab-x ${dirty ? 'is-dirty' : ''}`}
               onClick={(e) => { e.stopPropagation(); closeTab(t.path); }}
-              aria-label={`Cerrar ${t.name}`}
+              aria-label={dirty ? `Cerrar ${t.name} (sin guardar)` : `Cerrar ${t.name}`}
             >
-              <span className="edtab__dirty" />
-              <IconX size={12} />
+              <span className="x-dot" />
+              <IconX size={13} />
             </button>
           </div>
         );
       })}
+      <span className="x-vacio" />
+      {canSplit && (
+        <button type="button" className={`x-ib ${split ? 'on' : ''}`} onClick={onSplit} title="Lado a lado: código y vista previa" aria-label="Lado a lado" aria-pressed={split}>
+          <IconSplit size={15} />
+        </button>
+      )}
     </div>
   );
 }
 
+const EMPTY_KEYS = [
+  { id: 'workbench.focusSearch', label: 'Buscar archivos, comandos o agentes' },
+  { id: 'workbench.quickOpen', label: 'Ir a archivo' },
+  { id: 'workbench.search', label: 'Buscar en el proyecto' },
+  { id: 'mode.agent', label: 'Pedirle algo al agente' },
+];
+
 function EmptyEditor() {
   const workspaceRoot = useAppStore((s) => s.workspaceRoot);
   return (
-    <div className="edempty">
-      <LogoMark size={40} />
-      <div className="edempty__title">{workspaceRoot ? 'Abre un archivo para empezar' : 'Abre una carpeta de trabajo'}</div>
-      <div className="edempty__keys">
-        {workspaceRoot ? (
-          <>
-            <button className="lk" onClick={() => runCommand('workbench.quickOpen')}>Ir a archivo <kbd>Ctrl P</kbd></button>
-            <button className="lk" onClick={() => runCommand('workbench.search')}>Buscar en el proyecto <kbd>Ctrl Shift F</kbd></button>
-            <button className="lk" onClick={() => runCommand('workbench.commandPalette')}>Todos los comandos <kbd>Ctrl Shift P</kbd></button>
-            <button className="lk" onClick={() => runCommand('mode.agent')}>Pedirle algo al agente <kbd>Ctrl 1</kbd></button>
-          </>
-        ) : (
-          <button className="lk" onClick={() => runCommand('chat.openWorkspace')}><IconFolderOpen size={14} /> Abrir carpeta…</button>
+    <div className="x-empty">
+      <LogoMark size={32} className="x-empty-mark" />
+      <h2 className="x-empty-t">{workspaceRoot ? 'Abre un archivo para empezar' : 'Abre una carpeta de trabajo'}</h2>
+      <div className="x-empty-keys">
+        {workspaceRoot ? EMPTY_KEYS.map((k) => (
+          <button key={k.id} type="button" className="x-row" onClick={() => runCommand(k.id)}>
+            <span className="x-tx">{k.label}</span>
+            <span className="x-r">{prettyChord(chordForCommand(k.id))}</span>
+          </button>
+        )) : (
+          <button type="button" className="x-btn x-pri" onClick={() => runCommand('chat.openWorkspace')}><IconFolderOpen size={15} /> Abrir carpeta…</button>
         )}
       </div>
     </div>
@@ -157,22 +168,20 @@ export function EditorArea() {
 
   return (
     <div className="editorarea">
-      <div className="editorarea__head">
-        <Tabs />
-        {streaming && tab && !tab.virtual && (
-          <span className="editorarea__agent"><LogoMark size={12} motion="talla" /> El agente está trabajando</span>
-        )}
-      </div>
+      {tabs.length > 0 && (
+        <Tabs canSplit={canPreview} split={view === 'split'} onSplit={() => setView(tab.path, view === 'split' ? 'code' : 'split')} />
+      )}
       {tab && !tab.virtual && (
-        <div className="crumbs">
+        <div className="x-crumb">
           {crumbs.map((c, i) => (
-            <span key={i} className={`crumbs__part ${i === crumbs.length - 1 ? 'is-last' : ''}`}>
+            <span key={i} className={i === crumbs.length - 1 ? 'x-crumb-last' : ''}>
               {i > 0 && <IconChevronRight size={11} />}
               {c}
             </span>
           ))}
+          {streaming && <span className="x-crumb-agent"><LogoMark size={14} working /> El agente está trabajando</span>}
           {canPreview && (
-            <Segmented className="crumbs__views" size="sm" width={64} options={VIEWS} value={view} onChange={(v) => setView(tab.path, v)} />
+            <Segmented className="x-crumb-views" size="sm" width={64} options={VIEWS} value={view} onChange={(v) => setView(tab.path, v)} />
           )}
         </div>
       )}

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { AttemptDetail } from './AttemptDetail';
+import { AttemptHost as AttemptDetail } from './testFixtures/AttemptHost';
 import { validateRace, validateRaceList } from './raceContract';
 import { resetOutstandingQueries } from './coreQueryPolicy';
 import { coreModelFromState } from './useCoreModel';
@@ -312,7 +312,6 @@ describe('Race · Compare y cancelar', () => {
     mountCore();
     mount();
     await flush();
-    fireEvent.click(screen.getByRole('button', { name: 'Acciones y detalles' }));
     await openForm();
     expect(screen.getByRole('group', { name: 'Candidato 1' })).toBeTruthy();
     fireEvent.click(byId('attempt-race-submit'));

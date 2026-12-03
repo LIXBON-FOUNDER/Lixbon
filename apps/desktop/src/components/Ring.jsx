@@ -1,7 +1,14 @@
 import { StatusIcon } from '@lixbon/icons/status';
 // Ring.jsx — anillo de progreso: girando para "en curso" o fijo para un %.
-export function SpinRing({ size = 14, color = 'var(--accent)' }) {
-  return <StatusIcon kind="working" size={size} style={{ color }} />;
+// El que gira es el de todo el IDE (StatusIcon «trabajando», botones ocupados): anillo tenue
+// del mismo color y un tramo que gira, en el color del texto salvo que se pida otro.
+export function SpinRing({ size = 14, color = 'currentColor' }) {
+  return (
+    <svg className="spinring" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ color }}>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" opacity=".28" />
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeLinecap="round" pathLength="100" strokeDasharray="26 74" />
+    </svg>
+  );
 }
 
 export function ProgressRing({ value = 0, size = 18, stroke = 2.4, color }) {

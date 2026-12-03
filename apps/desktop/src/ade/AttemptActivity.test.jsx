@@ -31,7 +31,7 @@ describe('AttemptActivity (LXO-121)', () => {
     await flush();
     expect(calls).toEqual([{ query: 'activity_list', args: { cursor: '0', limit: ATTEMPT_ACTIVITY_LIMIT, order: 'desc', target_kind: 'attempt', target_id: 't3-a2' } }]);
     const root = screen.getByTestId('attempt-activity');
-    expect(within(root).getByText('Actividad parcial: no incluye eventos de sesión ni worktree')).toBeTruthy();
+    expect(within(root).getByText('Actividad parcial: faltan la sesión y el worktree')).toBeTruthy();
     const rows = within(root).getAllByRole('listitem');
     expect(rows.map((row) => row.getAttribute('data-event-id'))).toEqual(['ev-3', 'ev-2', 'ev-1']);
     expect(rows[0].textContent).toContain('Falló');
@@ -57,20 +57,20 @@ describe('AttemptActivity (LXO-121)', () => {
     mount(() => { throw new Error('core_model_inactive: el Core sigue en legacy'); });
     render(<AttemptActivity attemptId="t3-a2" coreModel={V1} />);
     await flush();
-    expect(screen.getByText('El modelo de Attempts aún no está activo en este Core')).toBeTruthy();
+    expect(screen.getByText('Este Core aún no usa tareas e intentos')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
     cleanup();
     mount(() => { throw new Error(ERRORS.unavailable); });
     render(<AttemptActivity attemptId="t3-a2" coreModel={V1} />);
     await flush();
-    expect(screen.getByText('El Core no responde')).toBeTruthy();
+    expect(screen.getByText('El Core no responde. Prueba otra vez en unos segundos.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
   });
 
   it('carga: el texto viene de COPY', () => {
     mount(() => new Promise(() => {}));
     render(<AttemptActivity attemptId="loading-a1" coreModel={V1} />);
-    expect(screen.getByRole('status').textContent).toBe('Cargando actividad del intento.');
+    expect(screen.getByRole('status').textContent).toBe('Cargando la actividad…');
   });
 
   it('has_more con next_cursor: avisa con el número de ATTEMPT_ACTIVITY_LIMIT; sin más páginas no avisa', async () => {
@@ -134,7 +134,7 @@ describe('AttemptActivity · A7 · tramos de ejecución', () => {
     expect(groups[2].querySelector('summary').textContent).toContain('Solicitud y aprobación');
     // Los eventos siguen siendo las únicas filas y conservan el orden del más nuevo al más viejo.
     expect(within(screen.getByTestId('attempt-activity')).getAllByRole('listitem').map((r) => r.getAttribute('data-event-id'))).toEqual(['ev-6', 'ev-5', 'ev-4', 'ev-3', 'ev-2', 'ev-1']);
-    expect(screen.getByTestId('attempt-activity-grouping').textContent).toMatch(/no registra los mensajes ni las herramientas/);
+    expect(screen.getByTestId('attempt-activity-grouping').textContent).toMatch(/no los mensajes del agente/);
   });
 
   it('esperar, reanudar y el resto del ciclo de vida tienen texto propio, no «Evento desconocido»', async () => {

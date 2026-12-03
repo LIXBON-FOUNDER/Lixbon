@@ -1,4 +1,4 @@
-// acopladosStore.js — qué conversaciones se ven en el panel derecho del IDE.
+// acopladosStore.js — qué conversaciones de Team están fijadas en la barra inferior del IDE.
 // La lista vive en el almacén del disco (común a las dos ventanas) y cada
 // cambio se anuncia con un evento para que la otra ventana se entere al momento.
 import { create } from 'zustand';

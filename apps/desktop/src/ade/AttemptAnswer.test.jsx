@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { AttemptAnswer, MAX_ANSWER_CHARS } from './AttemptAnswer';
-import { AttemptDetail } from './AttemptDetail';
+import { AttemptHost as AttemptDetail } from './testFixtures/AttemptHost';
 import { resetOutstandingQueries } from './coreQueryPolicy';
 import { coreModelFromState } from './useCoreModel';
 import { CANONICAL, attemptDetail, attemptDetailFor } from './testFixtures/coreModelFixtures';
@@ -147,7 +147,7 @@ describe('AttemptAnswer (LXO-247)', () => {
     mountCore({ requests: [] });
     const { unmount } = render(<AttemptAnswer attemptId="t3-a1" />);
     await flush();
-    expect(screen.getByTestId('attempt-answer-empty').textContent).toMatch(/ninguna petición pendiente/i);
+    expect(screen.getByTestId('attempt-answer-empty').textContent).toMatch(/no te pide nada/i);
     unmount();
     mountCore({ requests: [], liveRun: false });
     render(<AttemptAnswer attemptId="t3-a1" />);

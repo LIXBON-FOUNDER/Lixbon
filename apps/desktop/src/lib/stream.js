@@ -34,11 +34,12 @@ export async function streamChatCompletion({
   onSources,
   onReasoning,
   onToolCalls,
+  onUsage,
   tools = null,
   numCtx = null,
+  think = null,
   webSearch = false,
   noPersist = false,
-  think,
 }) {
   const abrir = (token) => fetch(`${serverUrl}/v1/chat/completions`, {
     method: 'POST',
@@ -48,12 +49,13 @@ export async function streamChatCompletion({
     },
     body: JSON.stringify({
       model,
-      ...(think !== undefined ? { think } : {}),      messages,
+      messages,
       conversation_id: conversationId,
       stream: true,
       web_search: webSearch,
       source: 'ide', // historial independiente del de la web/CLI
       ...(numCtx ? { num_ctx: numCtx } : {}),
+      ...(think !== null ? { think } : {}),
       ...(tools ? { tools } : {}),
       ...(noPersist ? { no_persist: true } : {}),
     }),
@@ -102,6 +104,8 @@ export async function streamChatCompletion({
       try {
         const chunk = JSON.parse(data);
         if (chunk.lixbon_sources && onSources) { onSources(chunk.lixbon_sources); continue; }
+        // Uso real del turno y reparto del contexto (sistema, herramientas, resumen, mensajes).
+        if (chunk.usage && onUsage) onUsage(chunk.usage, chunk.lixbon_context || null);
         const delta = chunk.choices?.[0]?.delta;
         if (!delta) continue;
         if (delta.reasoning_content && onReasoning) onReasoning(delta.reasoning_content);

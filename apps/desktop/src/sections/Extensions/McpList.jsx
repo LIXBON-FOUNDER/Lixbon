@@ -6,10 +6,10 @@ import { useAppStore } from '../../store/appStore';
 import { useWorkbenchStore } from '../../store/workbenchStore';
 import { useFileViewStore } from '../../store/fileViewStore';
 import { MCP_CATALOG } from '../../lib/mcp';
-import { Segmented } from '../../components/Segmented';
 import { SpinRing } from '../../components/Ring';
-import { IconSearch, IconRefresh } from '../../components/Icons';
-import { ServiceMark } from '../../components/ServiceMark';
+import { IconSearch, IconRefresh, IconGear } from '../../components/Icons';
+import { StatusIcon } from '../../components/StatusIcon';
+import { BrandLogo, brandOf } from '../../components/BrandLogo';
 
 export function StatusMark({ status }) {
   if (status === 'starting') return <SpinRing size={12} />;
@@ -40,65 +40,64 @@ export function McpList() {
 
   return (
     <div className="extlist">
-      <div className="panelhead">
-        <span className="panelhead__title">Extensiones</span>
-        <div className="panelhead__fill" />
-        <button className="lk" onClick={() => useWorkbenchStore.getState().openSettings('mcp')} title="Añadir, importar o editar servidores">Gestionar</button>
-        <button className="ic" onClick={reload} title="Releer mcp.json">
-          {reloading ? <SpinRing size={13} /> : <IconRefresh size={14} />}
+      <div className="x-ph">
+        <span className="t">Integraciones</span>
+        <button type="button" className="x-ib" onClick={reload} title="Releer mcp.json" aria-label="Releer mcp.json">
+          {reloading ? <SpinRing size={13} /> : <IconRefresh size={15} />}
         </button>
+        <button type="button" className="x-ib" onClick={() => useWorkbenchStore.getState().openSettings('mcp')} title="Añadir, importar o editar servidores" aria-label="Gestionar servidores MCP"><IconGear size={15} /></button>
       </div>
-      <div className="extlist__form">
-        <div className="field field--strong">
-          <IconSearch size={13} />
-          <input value={query} placeholder="Buscar servidores MCP" onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          width={104}
-          size="sm"
-          options={[{ value: 'installed', label: `Instaladas${installed.length ? ` · ${installed.length}` : ''}` }, { value: 'catalog', label: 'Catálogo' }]}
-        />
+      <label className="x-search">
+        <IconSearch size={15} />
+        <input value={query} placeholder="Buscar servidores MCP" aria-label="Buscar servidores MCP" onChange={(e) => setQuery(e.target.value)} />
+      </label>
+      <div className="c-tabs extlist__tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'installed'} className={`c-tab ${tab === 'installed' ? 'on' : ''}`} onClick={() => setTab('installed')}>
+          Instaladas{installed.length ? <span className="c-count">{installed.length}</span> : null}
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'catalog'} className={`c-tab ${tab === 'catalog' ? 'on' : ''}`} onClick={() => setTab('catalog')}>Catálogo</button>
       </div>
 
-      <div className="extlist__body scroll">
-        {errors.map((e) => <p key={e} className="extlist__error">{e}</p>)}
+      <div className="x-pane-scroll">
+        {errors.map((e) => <p key={e} className="x-dock-note extlist__error">{e}</p>)}
 
         {tab === 'installed' && installed.length === 0 && (
-          <p className="extlist__empty">
-            Sin servidores MCP. Añade uno del catálogo o gestiónalos en{' '}
-            <button className="lk is-accent" onClick={() => useWorkbenchStore.getState().openSettings('mcp')}>Ajustes → Servidores MCP</button>.
+          <p className="x-dock-note">
+            Aún no tienes servidores MCP. Añade uno del catálogo o desde{' '}
+            <button type="button" className="lk" onClick={() => useWorkbenchStore.getState().openSettings('mcp')}>Ajustes › Servidores MCP</button>.
           </p>
         )}
         {tab === 'installed' && installed.map((s) => (
           <button
             key={s.name}
-            className={`extrow rise ${activePath === `mcp://${s.name}` ? 'is-active' : ''}`}
+            type="button"
+            className={`x-row2 x-row2-btn extrow ${activePath === `mcp://${s.name}` ? 'on' : ''}`}
             onClick={() => openVirtual(`mcp://${s.name}`, s.name)}
           >
-            <span className="extrow__tile extrow__tile--brand"><ServiceMark name={s.name} size={20} /></span>
-            <span className="extrow__main">
-              <span className="extrow__name">{s.name}<StatusMark status={s.enabled ? s.status : 'stopped'} /></span>
-              <span className="extrow__desc">
-                {!s.enabled ? 'Desactivado' : s.status === 'ready' ? `${s.tools.length} herramientas` : s.status === 'error' ? s.error : s.status === 'starting' ? 'Iniciando…' : 'Detenido'}
+            <span className="extrow__tile"><BrandLogo brand={brandOf(s)} size={18} /></span>
+            <span className="x-row2-t">
+              <span className="x-tt">{s.name}</span>
+              <span className="x-mt">
+                {!s.enabled ? 'Desactivado' : s.status === 'ready' ? `${s.tools.length} herramientas · ${s.source}` : s.status === 'error' ? s.error : s.status === 'starting' ? 'Arrancando…' : 'Detenido'}
               </span>
             </span>
-            <span className="extrow__src">{s.source}</span>
+            <StatusMark status={s.enabled ? s.status : 'stopped'} />
           </button>
         ))}
 
         {tab === 'catalog' && catalog.map((c) => (
           <button
             key={c.id}
-            className={`extrow rise ${activePath === `mcp-catalog://${c.id}` ? 'is-active' : ''}`}
+            type="button"
+            className={`x-row2 x-row2-btn extrow ${activePath === `mcp-catalog://${c.id}` ? 'on' : ''}`}
             onClick={() => openVirtual(`mcp-catalog://${c.id}`, c.name)}
           >
-            <span className="extrow__tile extrow__tile--brand"><ServiceMark name={c.id} size={20} /></span>
-            <span className="extrow__main">
-              <span className="extrow__name">{c.name}{servers[c.id] && <span className="tag tag--good">instalada</span>}</span>
-              <span className="extrow__desc">{c.desc}</span>
+            <span className="extrow__tile"><BrandLogo brand={brandOf(c)} size={18} /></span>
+            <span className="x-row2-t">
+              <span className="x-tt">{c.name}</span>
+              <span className="x-mt">{c.desc}</span>
             </span>
+            {servers[c.id] && <StatusIcon status="done" size={16} />}
           </button>
         ))}
       </div>

@@ -64,12 +64,14 @@ export async function reviewComments(slug, number) {
 
 export const mergePr = (number, method) => gh(['pr', 'merge', num(number), `--${['squash', 'merge', 'rebase'].includes(method) ? method : 'squash'}`], 60000);
 
-/** La acción exige confirmación en el IDE; GitHub aplica las reglas de la rama. */
-export const enablePrAutoMerge = (number, method, head) => gh([
-  'pr', 'merge', num(number), '--auto', `--${['squash', 'merge', 'rebase'].includes(method) ? method : 'squash'}`,
-  ...(head ? ['--match-head-commit', head] : []),
-], 60000);
-export const disablePrAutoMerge = (number) => gh(['pr', 'merge', num(number), '--disable-auto'], 60000);
+/** Pull request de la rama actual (`gh pr view` sin número), o null si no tiene. */
+export const viewBranchPr = () => json(['pr', 'view', '--json', PR_VIEW_FIELDS]).catch((e) => {
+  if (/no pull requests found/i.test(String(e.message))) return null;
+  throw e;
+});
+
+/** «Fusionar cuando pasen»: deja la fusión programada para cuando pasen las comprobaciones. */
+export const mergePrWhenReady = (number) => gh(['pr', 'merge', num(number), '--auto', '--squash'], 60000);
 
 export const prDiff = (number) => gh(['pr', 'diff', num(number)], 30000);
 

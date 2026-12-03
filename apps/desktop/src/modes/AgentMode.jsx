@@ -1,13 +1,12 @@
-import { StatusIcon } from '@lixbon/icons/status';
-import { ActivityRail } from './ActivityRail';
-// AgentMode.jsx — el agente a pantalla completa: conversaciones, chat y los
-// cambios que va haciendo.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// AgentMode.jsx — el agente a pantalla completa (tablero «IDE · Modo Agente»):
+// conversaciones a la izquierda, el hilo en el centro y los cambios a la derecha.
+import { SideViews } from '../layout/SideViews';
+import { useCallback, useRef, useState } from 'react';
 import { useAppStore } from '../store/appStore';
-import { useGitStore } from '../store/gitStore';
 import { useChatStore, newSession, useSessionsStore } from '../store/chatStore';
 import { Popover } from '../components/Popover';
 import { LogoMark } from '../components/Logo';
+import { StatusLabel } from '../components/StatusIcon';
 import { useProviders } from '../orch/providers/RolesSettings';
 import { listProviders } from '../orch/providers/providersContract';
 import { NewAgentItems } from '../orch/providers/NewAgentItems';
@@ -23,10 +22,9 @@ import { ChatPanel } from '../chat/ChatPanel';
 import { HistoryList } from '../chat/HistoryList';
 import { ChangesPanel } from '../chat/ChangesPanel';
 import { runCommand } from '../lib/commands';
-import { IconPlus, IconDevice, IconDownload, IconChevronDown } from '../components/Icons';
+import { IconNew, IconDevice, IconDownload, IconDots } from '../components/Icons';
 
 const GAP = 8;
-const baseName = (p) => (p ? p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() : '');
 
 function NewMenu({ providers }) {
   const [open, setOpen] = useState(false);
@@ -37,12 +35,31 @@ function NewMenu({ providers }) {
   const openCodex = () => { close(); useCodexTermStore.getState().openLauncher(); };
   return (
     <>
-      <button ref={ref} className="btn btn--primary btn--sm" onClick={() => setOpen((v) => !v)}>
-        <IconPlus size={13} /> Nueva <IconChevronDown size={11} />
+      <button ref={ref} type="button" className="x-btn x-sm" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}>
+        <IconNew size={15} /> Nueva
       </button>
       <Popover anchorRef={ref} open={open} onClose={close} align="right" className="menu newagent">
-        <button className="menu__item" onClick={() => pick('lixbon')}><LogoMark size={14} /><span className="menu__main">Agente de Lixbon</span><span className="menu__kbd">Ctrl N</span></button>
+        <button className="menu__item" onClick={() => pick('lixbon')}><LogoMark size={16} /><span className="menu__main">Agente de Lixbon</span><span className="menu__kbd">Ctrl N</span></button>
         <NewAgentItems providers={providers} onPick={pick} onOpenTerminal={openCodex} />
+      </Popover>
+    </>
+  );
+}
+
+/** «…» de la cabecera: seguir desde el móvil y exportar la conversación. */
+function ThreadMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  const openModal = useAppStore((s) => s.openModal);
+  return (
+    <>
+      <button ref={ref} type="button" className={`x-ib ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} aria-label="Más opciones" aria-haspopup="menu" aria-expanded={open}>
+        <IconDots size={15} />
+      </button>
+      <Popover anchorRef={ref} open={open} onClose={close} align="right" className="menu">
+        <button className="menu__item" onClick={() => { close(); openModal('remote'); }}><IconDevice size={16} /><span className="menu__main">Seguir desde el móvil</span></button>
+        <button className="menu__item" onClick={() => { close(); runCommand('chat.saveMarkdown'); }}><IconDownload size={16} /><span className="menu__main">Exportar a Markdown</span></button>
       </Popover>
     </>
   );
@@ -51,17 +68,11 @@ function NewMenu({ providers }) {
 export function AgentMode() {
   const sizes = useWorkbenchStore((s) => s.sizes);
   const panels = useWorkbenchStore((s) => s.modePanels.agent);
-  const { workspaceRoot, currentModel, openModal } = useAppStore();
-  const streaming = useChatStore((state) => state.streaming);
-  const pending = useChatStore((state) => !!state.pendingApproval || !!state.pendingQuestion);
-  const branch = useGitStore((s) => s.branch);
-  const { conversationTitle, engine } = useChatStore();
-  const ccModel = useChatStore((s) => {
-    const id = s.ccInfo?.model || s.ccModel;
-    return (s.ccModels || []).find((m) => m.value !== 'default' && (m.resolvedModel === id || m.value === id))?.displayName || id;
-  });
-  const model = engine === 'claude' ? `Claude Code${ccModel ? ` · ${ccModel}` : ''}` : currentModel;
-  const meta = [baseName(workspaceRoot), branch, model].filter(Boolean).join(' · ');
+  const side = useWorkbenchStore((s) => s.modeSide.agent);
+  const { workspaceRoot } = useAppStore();
+  const { conversationTitle } = useChatStore();
+  const streaming = useChatStore((s) => s.streaming);
+  const waiting = useChatStore((s) => !!s.pendingApproval || !!s.pendingQuestion);
   const { providers } = useProviders(listProviders);
   const codexView = useCodexTermStore((s) => (s.launcher ? 'launcher' : s.activeKey ? 'term' : null));
   const codexTab = useCodexTermStore((s) => s.tabs.find((t) => t.key === s.activeKey));
@@ -72,30 +83,30 @@ export function AgentMode() {
 
   return (
     <div className="wb wb--agent">
-      <ActivityRail />
       <Collapse open={panels.left} size={sizes.sessions + GAP}>
         <Panel id="sessions" className="sessions">
-          <div className="panelhead">
-            <span className="panelhead__title">Conversaciones</span>
-            <div className="panelhead__fill" />
-            <NewMenu providers={providers} />
-          </div>
-          <CodexTabList />
-          <HistoryList />
+          {side === 'sessions' ? (
+            <>
+              <div className="x-ph">
+                <span className="t">Conversaciones</span>
+                <NewMenu providers={providers} />
+              </div>
+              <CodexTabList />
+              <HistoryList />
+            </>
+          ) : <SideViews view={side} />}
         </Panel>
         <Gutter sizeKey="sessions" />
       </Collapse>
 
       <Panel id="chat" className="wb__grow agentmain">
-        <div className="panelhead panelhead--tall">
-          <div className="agentmain__title">
-            <span>{codexView === 'launcher' ? (codexResume ? 'Reanudar sesión de Codex' : 'Codex en una terminal') : codexView === 'term' ? 'Codex' : (conversationTitle || 'Nueva conversación')}</span>
-            {codexView === 'term' && codexTab ? <span className="mono agentmain__meta">{codexTab.cwd}</span> : meta && <span className="mono agentmain__meta">{meta}</span>}
-          </div>
-          <div className="panelhead__fill" />
-          {(streaming || pending) && <span className={`agentmain__status ${pending ? 'is-waiting' : ''}`}><StatusIcon kind={pending ? 'permission' : 'working'} size={15} />{pending ? 'Te necesita' : 'Trabajando'}</span>}
-          <button className="ic" onClick={() => openModal('remote')} title="Seguir desde el móvil"><IconDevice size={16} /></button>
-          <button className="ic" onClick={() => runCommand('chat.saveMarkdown')} title="Exportar a Markdown"><IconDownload size={16} /></button>
+        <div className="x-ph">
+          <span className="t" title={codexView === 'term' && codexTab ? codexTab.cwd : undefined}>
+            {codexView === 'launcher' ? (codexResume ? 'Reanudar sesión de Codex' : 'Codex en una terminal') : codexView === 'term' ? 'Codex' : (conversationTitle || 'Nueva conversación')}
+          </span>
+          {!codexView && waiting && <StatusLabel status="permission">Te pide permiso</StatusLabel>}
+          {!codexView && streaming && !waiting && <StatusLabel status="active">Trabajando</StatusLabel>}
+          <ThreadMenu />
         </div>
         <div className="agentmain__body">
           {codexView === 'launcher' && (

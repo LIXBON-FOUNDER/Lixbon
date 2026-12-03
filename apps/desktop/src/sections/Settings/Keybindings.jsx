@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { allCommands, getCommand } from '../../lib/commands';
 import { chordForCommand, prettyChord, chordFromEvent, setBinding, resetBindings } from '../../lib/keymap';
-import { IconKeyboard, IconSearch } from '../../components/Icons';
+import { IconSearch } from '../../components/Icons';
 import { PageHead, SectionHead } from './SettingsParts';
 
 export function Keybindings() {
@@ -50,7 +50,7 @@ export function Keybindings() {
 
   return (
     <div className="spage">
-      <PageHead icon={IconKeyboard} title="Atajos de teclado" sub="Haz clic en una combinación y pulsa la nueva. Esc cancela.">
+      <PageHead title="Atajos" sub="Haz clic en una combinación y pulsa la nueva. Esc cancela.">
         <button className="lk" onClick={() => { resetBindings(); setWarning(''); bump(); }}>Restaurar predeterminados</button>
       </PageHead>
 

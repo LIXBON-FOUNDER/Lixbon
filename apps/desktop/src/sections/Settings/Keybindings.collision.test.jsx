@@ -25,16 +25,16 @@ describe('Ajustes · Atajos de teclado · colisiones', () => {
     render(<Keybindings />);
     record('Ir a Project, Task o Attention…', { key: 'p', ctrlKey: true });
 
-    expect(screen.getByRole('alert').textContent).toContain('Ctrl+P ya está asignado a');
+    expect(screen.getByRole('alert').textContent).toContain('Ctrl P ya está asignado a');
     expect(chordForCommand('ade.jumpPalette')).toBe('ctrl+alt+j');
     expect(chordForCommand('workbench.quickOpen')).toBe('ctrl+p');
-    expect(chordButton('Ir a Project, Task o Attention…').textContent).toBe('Ctrl+Alt+J');
+    expect(chordButton('Ir a Project, Task o Attention…').textContent).toBe('Ctrl Alt J');
   });
 
   it('protege Ctrl+Alt+J de otros comandos y retira el aviso al reasignar a un chord libre', () => {
     render(<Keybindings />);
     record('Nueva conversación', { key: 'j', ctrlKey: true, altKey: true });
-    expect(screen.getByRole('alert').textContent).toContain('Ctrl+Alt+J ya está asignado a «Ir a Project, Task o Attention…»');
+    expect(screen.getByRole('alert').textContent).toContain('Ctrl Alt J ya está asignado a «Ir a Project, Task o Attention…»');
     expect(chordForCommand('chat.newConversation')).toBe('ctrl+n');
 
     record('Nueva conversación', { key: 'u', ctrlKey: true, altKey: true });

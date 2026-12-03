@@ -1,7 +1,7 @@
+import { StatusLabel } from '../components/StatusIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { answerProviderRequest, describeCommandError, pendingProviderRequests } from './attemptCommands';
-import { StatusIcon } from '@lixbon/icons/status';
-import { formatUtc } from './attemptFormat';
+import { ActionButton } from '../components/ActionButton';
 
 /** El Core admite hasta 4 000 caracteres en la respuesta a una pregunta. */
 export const MAX_ANSWER_CHARS = 4000;
@@ -27,11 +27,11 @@ function ErrorNotice({ error, testId }) {
  * aquí no se decide nada: el Core valida la respuesta, se la entrega al proveedor y, con la última, el intento vuelve a correr. Si el
  * proveedor no la acepta, la petición sigue pendiente y se puede reintentar. Todo es texto, nunca HTML ni enlaces.
  */
-export function AttemptAnswer({ attemptId, onAnswered, inbox = false }) {
-  return <ProviderRequests key={attemptId} attemptId={attemptId} onAnswered={onAnswered} inbox={inbox} />;
+export function AttemptAnswer({ attemptId, onAnswered }) {
+  return <ProviderRequests key={attemptId} attemptId={attemptId} onAnswered={onAnswered} />;
 }
 
-function ProviderRequests({ attemptId, onAnswered, inbox }) {
+function ProviderRequests({ attemptId, onAnswered }) {
   const [state, setState] = useState({ requests: null, live: true, error: null });
   const [drafts, setDrafts] = useState({});
   const [busyId, setBusyId] = useState(null);
@@ -84,53 +84,54 @@ function ProviderRequests({ attemptId, onAnswered, inbox }) {
   const answeredNow = Object.keys(sent);
 
   return (
-    <div className={`nat-answer${inbox ? ' nat-answer--inbox' : ''}`} role="group" aria-label="Responder al proveedor" data-testid="attempt-answer">
-      <p className="nat__hint">El proveedor espera tu respuesta. Si no respondes dentro del plazo, el intento se detiene.</p>
-      {requests === null && !error && <p role="status">Leyendo lo que el proveedor espera.</p>}
+    <div className="nat-answer" role="group" aria-label="Responder al agente" data-testid="attempt-answer">
+      {requests === null && !error && <p className="x-dock-note" role="status">Leyendo lo que pide el agente…</p>}
       {error && <ErrorNotice error={error} testId="attempt-answer-load-error" />}
       {requests !== null && requests.length === 0 && answeredNow.length === 0 && (
-        <p role="status" className="ade-missing" data-testid="attempt-answer-empty">
-          {live ? 'El proveedor no tiene ninguna petición pendiente ahora mismo.' : 'Ya no hay una ejecución viva a la que responder.'}
+        <p role="status" className="x-dock-note" data-testid="attempt-answer-empty">
+          {live ? 'El agente no te pide nada ahora mismo.' : 'Ya no hay una ejecución viva a la que responder.'}
         </p>
       )}
       {(requests ?? []).map((request) => {
         const id = request.request_id;
         const isPermission = request.kind === 'permission';
         const draft = drafts[id] ?? '';
-        const busy = busyId === id;
         const disabled = busyId !== null || Boolean(sent[id]) || Boolean(error) || !live;
-        const when = formatUtc(request.asked_at);
         return (
-          <section key={id} className="nat-answer__request" aria-label={`${KIND_LABEL[request.kind] ?? 'Petición'} del proveedor`} data-testid="attempt-answer-request" data-request-id={id} data-kind={request.kind}>
-            <header className="nat-answer__head"><h5 className="nat-answer__title"><StatusIcon kind={isPermission ? 'permission' : 'question'} size={16} />{isPermission ? 'Te pide permiso' : KIND_LABEL[request.kind] ?? 'Petición'}</h5>{when && <time dateTime={when.iso} title={when.label}>{when.iso.slice(11,16)} UTC</time>}</header>
+          <section key={id} className="nat-answer__request" aria-label={`${KIND_LABEL[request.kind] ?? 'Petición'} del agente`} data-testid="attempt-answer-request" data-request-id={id} data-kind={request.kind}>
+            <StatusLabel status={isPermission ? 'permission' : 'question'}>{isPermission ? 'Te pide permiso' : 'Te hizo una pregunta'}</StatusLabel>
             {isPermission ? (
-              <><p className="nat-answer__subject">Quiere usar <code className="mono">{request.subject}</code></p>{request.summary && <p className="nat-answer__description">{request.summary}</p>}</>
-            ) : (
-              <p className="nat-answer__subject">{request.subject}</p>
-            )}
-            {isPermission ? (
-              <div className="nat__actions">
-                {inbox && <button type="button" className="btn btn--danger btn--sm" disabled={disabled} onClick={() => send(request, 'deny')} data-testid="attempt-answer-deny">Rechazar</button>}
-                <button type="button" className="btn btn--primary btn--sm" disabled={disabled} onClick={() => send(request, 'allow', { confirm: true })} data-testid="attempt-answer-allow">{busy ? 'Enviando…' : 'Permitir una vez'}</button>
-                {!inbox && <button type="button" className="btn btn--ghost btn--sm" disabled={disabled} onClick={() => send(request, 'deny')} data-testid="attempt-answer-deny">Rechazar</button>}
-              </div>
+              <>
+                {request.summary && <span className="x-need-t">{request.summary}</span>}
+                <span className="x-cmd">{request.subject}</span>
+              </>
             ) : (
               <>
-                <label className="nat-answer__label">
-                  Tu respuesta
-                  <textarea
-                    className="nat-answer__text"
-                    rows={3}
-                    maxLength={MAX_ANSWER_CHARS}
-                    value={draft}
-                    disabled={disabled}
-                    onChange={(event) => setDrafts((current) => ({ ...current, [id]: event.target.value }))}
-                    data-testid="attempt-answer-text"
-                  />
-                </label>
-                <div className="nat__actions">
-                  <button type="button" className="btn btn--primary btn--sm" disabled={disabled || !draft.trim()} onClick={() => send(request, draft)} data-testid="attempt-answer-send">{busy ? 'Enviando…' : 'Responder'}</button>
-                </div>
+                <span className="x-need-t">{request.subject}</span>
+                {request.summary && <span className="ds-cap">{request.summary}</span>}
+              </>
+            )}
+            {isPermission ? (
+              <span className="x-need-actions">
+                <ActionButton className="x-btn x-dan x-sm" disabled={disabled} onClick={() => send(request, 'deny')} data-testid="attempt-answer-deny">Rechazar</ActionButton>
+                <ActionButton className="x-btn x-pri x-sm" disabled={disabled} onClick={() => send(request, 'allow', { confirm: true })} data-testid="attempt-answer-allow">Permitir una vez</ActionButton>
+              </span>
+            ) : (
+              <>
+                <textarea
+                  className="nat-answer__text"
+                  aria-label="Tu respuesta"
+                  placeholder="Tu respuesta…"
+                  rows={3}
+                  maxLength={MAX_ANSWER_CHARS}
+                  value={draft}
+                  disabled={disabled}
+                  onChange={(event) => setDrafts((current) => ({ ...current, [id]: event.target.value }))}
+                  data-testid="attempt-answer-text"
+                />
+                <span className="x-need-actions">
+                  <ActionButton className="x-btn x-pri x-sm" disabled={disabled || !draft.trim()} onClick={() => send(request, draft)} data-testid="attempt-answer-send">Responder</ActionButton>
+                </span>
               </>
             )}
             {failures[id] && <ErrorNotice error={failures[id]} testId="attempt-answer-error" />}
@@ -138,7 +139,7 @@ function ProviderRequests({ attemptId, onAnswered, inbox }) {
         );
       })}
       {answeredNow.length > 0 && (
-        <p role="status" data-testid="attempt-answer-outcome">{sent[answeredNow[answeredNow.length - 1]]}</p>
+        <p className="x-dock-note" role="status" data-testid="attempt-answer-outcome">{sent[answeredNow[answeredNow.length - 1]]}</p>
       )}
     </div>
   );

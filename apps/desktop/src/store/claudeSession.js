@@ -321,7 +321,7 @@ export function makeClaudeStore() {
           const m = ev.message || {};
           const u = m.usage;
           // Los "/" locales responden con un mensaje sintético de uso 0.
-          if (u && m.model !== '<synthetic>') set({ ccContext: { ...get().ccContext, used: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) } });
+          if (u && m.model !== '<synthetic>') set({ ccContext: { ...get().ccContext, used: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), parts: { cached: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0, input: u.input_tokens || 0, output: u.output_tokens || 0 } } });
           if ((m.content || []).some((b) => b.type === 'tool_use')) { toolRunning = true; deliver(); }
           for (const b of m.content || []) {
             if (b.type === 'text' && !streamedMsgs.has(`${m.id}:text`)) appendText('content', b.text || '');

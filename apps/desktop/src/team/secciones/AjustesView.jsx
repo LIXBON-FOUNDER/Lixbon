@@ -234,7 +234,7 @@ function Interfaz() {
         {UI_SCALES.map((z) => <button key={z} className={`seg__opt mono ${z === zoom ? 'is-active' : ''}`} style={{ width: 72 }} onClick={() => setUiScale(z)}>{Math.round(z * 100)} %</button>)}
       </div>
       <span className="tajustes__h2">Acoplados al IDE</span>
-      <p className="tnota">Estas conversaciones aparecen en el panel derecho del IDE, junto al editor.</p>
+      <p className="tnota">Estas conversaciones aparecen en la barra inferior del IDE, en cualquier modo.</p>
       <div className="tajustes__lista">
         {(ids || []).map((id) => nombreCanal(id) && (
           <div key={id} className="tajustes__item">

@@ -9,15 +9,15 @@ import { Segmented } from '../../components/Segmented';
 import { Switch } from '../../components/Switch';
 import { SpinRing } from '../../components/Ring';
 import { StatusMark } from './McpList';
+import { BrandLogo, brandOf } from '../../components/BrandLogo';
 
 const STATUS_LABEL = { ready: 'En marcha', starting: 'Iniciando…', stopped: 'Detenido', error: 'Con errores' };
-const initials = (name) => name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).replace(/^./, (c) => c.toUpperCase()) || 'MC';
 const mask = (v) => (v.length > 8 ? `${v.slice(0, 4)}••••${v.slice(-2)}` : '••••');
 
 function Header({ name, subtitle, meta, children }) {
   return (
     <div className="mcpd__head rise">
-      <span className="mcpd__tile">{initials(name)}</span>
+      <span className="mcpd__tile"><BrandLogo brand={brandOf({ name, args: [meta] })} size={22} /></span>
       <div className="mcpd__id">
         <span className="mcpd__name">{name}</span>
         {subtitle && <span className="mcpd__sub">{subtitle}</span>}

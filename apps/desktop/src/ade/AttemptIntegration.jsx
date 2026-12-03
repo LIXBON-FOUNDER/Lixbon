@@ -143,8 +143,8 @@ export function AttemptIntegration({ attempt, onDone, active = true }) {
                 <p className="nat__hint">Vas a empujar la rama a «origin» y abrir un PR con la revisión <span className="mono">{short(head)}</span>. Esto publica fuera de tu equipo.</p>
               )}
               <div className="nat__actions">
-                <button type="button" className="btn btn--primary btn--sm" disabled={busy || (confirming === 'merge' && target.moved === true && !acceptMoved)} onClick={() => run(confirming)} data-testid="integration-confirm-yes">
-                  {busy ? 'Ejecutando…' : confirming === 'merge' ? 'Fusionar' : 'Publicar PR'}
+                <button type="button" className="btn btn--primary btn--sm" disabled={!busy && confirming === 'merge' && target.moved === true && !acceptMoved} aria-busy={busy || undefined} onClick={busy ? undefined : () => run(confirming)} data-testid="integration-confirm-yes">
+                  {confirming === 'merge' ? 'Fusionar' : 'Publicar PR'}
                 </button>
                 <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => { setConfirming(null); setError(null); }}>Cancelar</button>
               </div>

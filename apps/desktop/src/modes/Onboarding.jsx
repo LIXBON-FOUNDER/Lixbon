@@ -174,7 +174,7 @@ export function Onboarding({ onDone }) {
                   </span>
                 </div>
                 {gh?.status === 'missing' && <button className="btn btn--ghost" onClick={() => openExternal('https://cli.github.com')}>Instalar</button>}
-                {gh?.status === 'ok' && <span className="dot dot--good" />}
+                {gh?.status === 'ok' && <span className="dot dot--ok" />}
               </div>
             </div>
           </section>

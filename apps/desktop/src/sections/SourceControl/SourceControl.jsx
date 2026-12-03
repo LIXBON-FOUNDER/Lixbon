@@ -1,44 +1,45 @@
-import { FileIcon } from '@lixbon/icons/file-icons';
-// SourceControl.jsx — panel izquierdo del modo Git: rama, mensaje de commit
-// (con propuesta del modelo), cambios preparados y sin preparar, historial y
-// el estado del pull request de la rama.
+// SourceControl.jsx — panel izquierdo del modo Git (tablero «IDE · Git y pull request»):
+// el mensaje de commit (o que lo escriba el agente), «Hacer commit en <rama>», los
+// cambios preparados y sin preparar con sus líneas, y el historial. La rama se cambia
+// desde su botón; el pull request de la rama vive en el panel derecho.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGitStore } from '../../store/gitStore';
 import { useAppStore } from '../../store/appStore';
 import { pickDirectory } from '../../lib/tauri';
 import { showConfirm } from '../../lib/confirm';
-import { useGithubPr } from './GitHubView';
 import { Popover } from '../../components/Popover';
 import { SpinRing } from '../../components/Ring';
 import { LogoMark } from '../../components/Logo';
+import { FileIcon } from '../../editor/FileIcon';
 import {
-  IconGitBranch, IconRefresh, IconPlus, IconX, IconArrowDown, IconArrowUp, IconChevronDown, IconHistory, IconPullRequest, IconDots,
+  IconGitBranch, IconRefresh, IconPlus, IconX, IconArrowDown, IconArrowUp,
 } from '../../components/Icons';
 
 const fileName = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
-const dirName = (p) => p.split('/').slice(0, -1).join('/');
+const GIT_TONE = { M: 'var(--warn)', A: 'var(--ok)', U: 'var(--ok)', D: 'var(--danger)', R: 'var(--info)' };
 
-function Badge({ c }) {
-  const code = c.untracked ? 'U' : c.staged ? c.index : c.wt;
-  const tone = c.untracked || code === 'A' ? 'add' : code === 'D' ? 'del' : 'mod';
-  return <span className={`scm2__badge scm2__badge--${tone}`}>{code}</span>;
-}
-
+/** Una fila de cambio: icono del lenguaje, nombre, +/− y, al pasar, preparar o descartar. */
 function FileRow({ c, active, stat, onOpen, onStage, onDiscard }) {
+  const code = c.untracked ? 'U' : c.staged ? c.index : c.wt;
+  const counted = stat && (stat.added || stat.removed);
   return (
-    <div className={`scm2__file ${active ? 'is-active' : ''}`}>
-      <button className="scm2__fileopen" onClick={onOpen} title={`${c.path} · ${c.untracked ? 'Sin seguimiento' : c.staged ? 'Preparado' : 'Sin preparar'} · ${c.staged ? c.index : c.wt}`}>
-        <FileIcon nombre={c.path} size={16} /><Badge c={c} />
-        <span className="scm2__name">{fileName(c.path)}</span>
-        <span className="mono scm2__dir">{dirName(c.path)}</span>
+    <div className={`x-row x-scm-row ${active ? 'on' : ''}`}>
+      <button type="button" className="x-scm-open" onClick={onOpen} title={c.path}>
+        <FileIcon name={fileName(c.path)} size={18} />
+        <span className="x-tx">{fileName(c.path)}</span>
       </button>
-      {stat && (stat.added || stat.removed) ? (
-        <span className="mono diffstat scm2__stat"><em className="is-add">+{stat.added}</em> <em className="is-del">−{stat.removed}</em></span>
-      ) : null}
-      <span className="scm2__acts">
-        {onDiscard && <button className="ic" onClick={onDiscard} title="Descartar cambios"><IconX size={13} /></button>}
-        <button className="ic" onClick={onStage} title={c.staged ? 'Quitar de preparados' : 'Preparar'}>
-          {c.staged ? <IconArrowDown size={13} /> : <IconPlus size={13} />}
+      <span className="x-r">
+        {counted ? (
+          <>
+            {stat.added > 0 && <span className="x-add">+{stat.added}</span>}
+            {stat.removed > 0 && <span className="x-del">−{stat.removed}</span>}
+          </>
+        ) : <span style={{ color: GIT_TONE[code] || 'var(--ink-muted)' }} title={c.untracked ? 'Sin seguimiento' : undefined}>{code}</span>}
+      </span>
+      <span className="x-scm-acts">
+        {onDiscard && <button type="button" className="x-ib" onClick={onDiscard} title="Descartar cambios" aria-label={`Descartar los cambios de ${fileName(c.path)}`}><IconX size={14} /></button>}
+        <button type="button" className="x-ib" onClick={onStage} title={c.staged ? 'Quitar de preparados' : 'Preparar'} aria-label={c.staged ? `Quitar ${fileName(c.path)} de preparados` : `Preparar ${fileName(c.path)}`}>
+          {c.staged ? <IconArrowDown size={14} /> : <IconPlus size={14} />}
         </button>
       </span>
     </div>
@@ -104,38 +105,16 @@ function NoRepo() {
   );
 }
 
-function PrStrip({ onOpenPr }) {
-  const { remoteUrl, branch } = useGitStore();
-  const { pr, checks } = useGithubPr(remoteUrl, branch);
-  if (!pr) return null;
-  const state = pr.state === 'closed' ? (pr.merged_at ? 'fusionado' : 'cerrado') : pr.draft ? 'borrador' : 'abierto';
-  const running = checks?.some((c) => !c.conclusion);
-  const failed = checks?.some((c) => c.conclusion && c.conclusion !== 'success' && c.conclusion !== 'skipped');
-  return (
-    <button className="scm2__pr" onClick={onOpenPr}>
-      <IconPullRequest size={14} />
-      <span className="scm2__prtext">
-        <span>PR #{pr.number} {state}</span>
-        <span className="scm2__muted">{checks?.length ? (running ? 'checks en curso' : failed ? 'hay checks fallando' : 'checks pasando') : pr.title}</span>
-      </span>
-      {running && <SpinRing size={12} />}
-      {!running && checks?.length > 0 && <span className={`dot ${failed ? 'dot--danger' : 'dot--good'}`} />}
-    </button>
-  );
-}
-
-export function SourceControl({ selected, onSelect, onOpenPr }) {
+export function SourceControl({ selected, onSelect }) {
   const {
     isRepo, branch, changes, stats, hasRemote, ahead, behind, netBusy, netError, loading, error, message, generating,
     setMessage, refresh, stage, unstage, stageAll, unstageAll, commit, commitAndPush, discard, generateMessage,
-    pull, push, fetch, publish, log, commitDiff, fileDiff,
+    pull, push, fetch, publish, fileDiff,
   } = useGitStore();
   const workspaceRoot = useAppStore((s) => s.workspaceRoot);
   const openDiff = useAppStore((s) => s.openDiff);
   const [status, setStatus] = useState('');
   const [branchOpen, setBranchOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [commits, setCommits] = useState([]);
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishUrl, setPublishUrl] = useState('');
   const branchRef = useRef(null);
@@ -149,7 +128,6 @@ export function SourceControl({ selected, onSelect, onOpenPr }) {
   }, [message, isRepo]);
 
   useEffect(() => { refresh(); }, [refresh, workspaceRoot]);
-  useEffect(() => { if (historyOpen) log(60).then(setCommits); }, [historyOpen, log, ahead, changes.length]);
 
   if (isRepo === false) return <div className="scm2"><NoRepo /></div>;
 
@@ -184,109 +162,76 @@ export function SourceControl({ selected, onSelect, onOpenPr }) {
 
   return (
     <div className="scm2">
-      <div className="panelhead">
-        <span className="panelhead__title">Cambios</span>
-        <div className="panelhead__fill" />
-        <button className="ic" onClick={refresh} disabled={loading} title="Actualizar cambios"><IconRefresh size={16} /></button>
-      </div>
-
-      <details className="scm2__operations">
-        <summary aria-label="Rama y sincronización" title="Rama y sincronización"><IconDots size={16} /></summary>
-        <div className="scm2__operationbar">
-        <button ref={branchRef} className="scm2__branch" onClick={() => setBranchOpen((v) => !v)} title="Cambiar o crear rama">
-          <IconGitBranch size={14} />
-          <span className="mono">{branch || '—'}</span>
-          {ahead > 0 && <span className="count">↑{ahead}</span>}
-          {behind > 0 && <span className="count">↓{behind}</span>}
-          <IconChevronDown size={12} />
+      <div className="x-ph">
+        <span className="t">Cambios</span>
+        <button ref={branchRef} type="button" className={`x-ib ${branchOpen ? 'on' : ''}`} onClick={() => setBranchOpen((v) => !v)} title={`Rama ${branch || '—'} · cambiar o crear rama`} aria-label="Cambiar o crear rama" aria-expanded={branchOpen}>
+          <IconGitBranch size={15} />
         </button>
         <BranchMenu anchorRef={branchRef} open={branchOpen} onClose={() => setBranchOpen(false)} onError={setStatus} />
-        <div className="panelhead__fill" />
-        {netBusy ? <SpinRing size={13} /> : (
+        {netBusy ? <span className="x-ib" aria-label={`${netLabel}…`}><SpinRing size={14} /></span> : (
           <>
-            <button className="ic" onClick={() => (hasRemote ? run(fetch) : refresh())} disabled={loading} title={hasRemote ? 'Buscar cambios en el remoto (fetch)' : 'Refrescar'}><IconRefresh size={14} /></button>
-            {hasRemote && <button className="ic" onClick={() => run(pull)} title="Traer (pull)"><IconArrowDown size={14} /></button>}
-            {hasRemote && <button className="ic" onClick={() => run(push)} title="Subir (push)"><IconArrowUp size={14} /></button>}
-            <button className="btn btn--ghost" onClick={() => run(commitAndPush)} disabled={!canCommit || !hasRemote}>Commit y push</button>
+            {hasRemote && <button type="button" className="x-ib" onClick={() => run(pull)} title={behind > 0 ? `Traer ${behind} commits (pull)` : 'Traer (pull)'} aria-label="Traer"><IconArrowDown size={15} />{behind > 0 && <i className="x-ib-dot" />}</button>}
+            {hasRemote && <button type="button" className="x-ib" onClick={() => run(push)} title={ahead > 0 ? `Subir ${ahead} commits (push)` : 'Subir (push)'} aria-label="Subir"><IconArrowUp size={15} />{ahead > 0 && <i className="x-ib-dot x-ib-dot--ok" />}</button>}
+            <button type="button" className="x-ib" onClick={() => (hasRemote ? run(fetch) : refresh())} disabled={loading} title={hasRemote ? 'Buscar cambios en el remoto (fetch)' : 'Refrescar'} aria-label="Refrescar"><IconRefresh size={15} /></button>
           </>
         )}
-        </div>
-      </details>
+      </div>
 
-      <div className="scm2__commit">
-        <div className="scm2__msg">
-          <textarea
-            ref={msgRef}
-            value={message}
-            placeholder={staged.length ? 'Mensaje de commit' : 'Prepara cambios para hacer commit'}
-            rows={1}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && e.ctrlKey && canCommit) run(commit); }}
-          />
-        </div>
-        <div className="scm2__commitrow">
-          <button className="btn btn--primary" onClick={() => run(commit)} disabled={!canCommit} title="Ctrl ↵">Hacer commit en {branch || 'la rama'}</button>
-          {netLabel && <span className="scm2__muted">{netLabel}…</span>}
-        </div>
-        <button className="lk scm2__gen" onClick={() => run(generateMessage)} disabled={generating || changes.length === 0}>
-          {generating ? <SpinRing size={16} /> : <LogoMark size={16} />} Escribir el mensaje con el agente
+      <div className="x-scm-commit">
+        <textarea
+          ref={msgRef}
+          className="c-ta x-scm-msg"
+          value={message}
+          aria-label="Mensaje de commit"
+          placeholder={staged.length ? 'Mensaje de commit' : 'Prepara cambios para hacer commit'}
+          rows={2}
+          onChange={(e) => setMessage(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && e.ctrlKey && canCommit) run(commit); }}
+        />
+        <span className="x-scm-commitrow">
+          <button type="button" className="x-btn x-pri x-scm-go" onClick={() => run(commit)} disabled={!canCommit} title="Ctrl Enter">
+            Hacer commit en {branch || 'la rama'}
+          </button>
+          {hasRemote && (
+            <button type="button" className="x-btn x-scm-push" onClick={() => run(commitAndPush)} disabled={!canCommit} title="Hacer commit y subir (push)" aria-label="Hacer commit y subir">
+              <IconArrowUp size={15} />
+            </button>
+          )}
+        </span>
+        <button type="button" className="x-btn x-gho x-sm x-scm-gen" onClick={() => run(generateMessage)} disabled={generating || changes.length === 0}>
+          {generating ? <LogoMark size={16} working mode="escribir" /> : <LogoMark size={14} />}Escribir el mensaje con el agente
         </button>
         {!hasRemote && (
           publishOpen ? (
-            <div className="field field--strong drop-in">
-              <input className="mono" autoFocus value={publishUrl} placeholder="URL del repositorio vacío en GitHub" spellCheck={false} onChange={(e) => setPublishUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') run(() => publish(publishUrl)).then(() => setPublishOpen(false)); }} />
-              <button className="lk" onClick={() => run(() => publish(publishUrl))}>Publicar</button>
-            </div>
-          ) : <button className="lk scm2__publish" onClick={() => setPublishOpen(true)}><IconArrowUp size={13} /> Publicar rama en GitHub</button>
+            <label className="x-search x-scm-publish">
+              <input autoFocus value={publishUrl} placeholder="URL del repositorio vacío en GitHub" aria-label="URL del repositorio" spellCheck={false} onChange={(e) => setPublishUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') run(() => publish(publishUrl)).then(() => setPublishOpen(false)); }} />
+              <button type="button" className="x-btn x-sm" onClick={() => run(() => publish(publishUrl))}>Publicar</button>
+            </label>
+          ) : <button type="button" className="x-btn x-gho x-sm x-scm-gen" onClick={() => setPublishOpen(true)}><IconArrowUp size={14} />Publicar la rama en GitHub</button>
         )}
-        {(status || netError || error) && <span className="scm2__error drop-in">{status || netError || error}</span>}
+        {(status || netError || error) && <span className="x-scm-error" role="alert">{status || netError || error}</span>}
       </div>
 
-      <div className="scm2__groups scroll">
+      <div className="x-scm-groups">
         {staged.length > 0 && (
-          <section className="scm2__group">
-            <div className="scm2__grouphead">
-              <span>Preparados</span><span className="count">{staged.length}</span>
-              <div className="panelhead__fill" />
-              <button className="lk" onClick={unstageAll}>Quitar todos</button>
-            </div>
+          <section className="x-scm-group" aria-label="Preparados">
+            <div className="x-lbl">Preparados · {staged.length}<button type="button" className="x-lbl-act" onClick={unstageAll}>Quitar todos</button></div>
             {staged.map((c) => (
               <FileRow key={`s:${c.path}`} c={c} stat={stats.idx[c.path]} active={selected?.path === c.path && selected?.staged}
                 onOpen={() => open(c)} onStage={() => run(() => unstage(c.path))} />
             ))}
           </section>
         )}
-        <section className="scm2__group">
-          <div className="scm2__grouphead">
-            <span>Sin preparar</span><span className="count">{unstaged.length}</span>
-            <div className="panelhead__fill" />
-            {unstaged.length > 0 && <button className="lk" onClick={stageAll}>Preparar todos</button>}
-          </div>
-          {unstaged.length === 0 && staged.length === 0 && <span className="scm2__muted scm2__pad">El árbol de trabajo está limpio.</span>}
+        <section className="x-scm-group" aria-label="Sin preparar">
+          <div className="x-lbl">Sin preparar · {unstaged.length}{unstaged.length > 0 && <button type="button" className="x-lbl-act" onClick={stageAll}>Preparar todos</button>}</div>
+          {unstaged.length === 0 && staged.length === 0 && <p className="x-dock-note">El árbol de trabajo está limpio.</p>}
           {unstaged.map((c) => (
             <FileRow key={`u:${c.path}`} c={c} stat={stats.wt[c.path]} active={selected?.path === c.path && !selected?.staged}
               onOpen={() => open(c)} onStage={() => run(() => stage(c.path))} onDiscard={() => askDiscard(c)} />
           ))}
         </section>
 
-        <section className="scm2__group">
-          <button className="scm2__grouphead scm2__grouphead--btn" onClick={() => setHistoryOpen((v) => !v)}>
-            <IconHistory size={13} /><span>Historial</span>
-            <div className="panelhead__fill" />
-            <IconChevronDown size={12} className={historyOpen ? 'is-flipped' : ''} />
-          </button>
-          {historyOpen && commits.map((c, i) => (
-            <button key={c.hash} className="scm2__commitrow2" style={{ animationDelay: `${Math.min(i, 12) * 20}ms` }}
-              onClick={async () => { openDiff(`${c.short} · ${c.subject}`, await commitDiff(c.hash), { commit: c.hash }); onSelect?.(); }}>
-              <span className={`scm2__node ${i < ahead ? 'is-local' : ''}`} />
-              <span className="scm2__subject">{c.subject}</span>
-              <span className="mono scm2__muted">{c.short} · {c.date}</span>
-            </button>
-          ))}
-        </section>
       </div>
-
-      <PrStrip onOpenPr={onOpenPr} />
     </div>
   );
 }

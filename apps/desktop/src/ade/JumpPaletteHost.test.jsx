@@ -115,7 +115,7 @@ const input = () => screen.getByRole('combobox', { name: 'Buscar Projects, Tasks
 const activeOption = () => document.getElementById(input().getAttribute('aria-activedescendant'));
 // Carga inicial completa con los datos estándar: 131 Tasks y sin progreso pendiente.
 const loaded = () => waitFor(() => {
-  expect(within(screen.getByRole('group', { name: 'Tasks' })).getAllByRole('option')).toHaveLength(131);
+  expect(within(screen.getByRole('group', { name: 'Tareas' })).getAllByRole('option')).toHaveLength(131);
   expect(screen.getByRole('status').textContent).not.toContain('Cargando Tasks');
 });
 const calls = (query) => queryAdeCore.mock.calls.filter(([name]) => name === query);
@@ -149,7 +149,7 @@ describe('JumpPaletteHost · lecturas', () => {
   it('sigue los cursores opacos exactos, con concurrencia acotada, y muestra 100+ Tasks', async () => {
     render(<Harness onNavigate={vi.fn()} />);
     await screen.findByRole('option', { name: /prj-1 tarea 120/ });
-    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Tasks' })).getAllByRole('option')).toHaveLength(131));
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Tareas' })).getAllByRole('option')).toHaveLength(131));
 
     const project1 = calls('tasks_by_project').filter(([, args]) => args.projectId === 'prj-1').map(([, args]) => args);
     expect(project1).toEqual([
@@ -204,9 +204,9 @@ describe('JumpPaletteHost · lecturas', () => {
   it('etiqueta Attention con el título de su Task por ID exacto y la busca por IDs durables', async () => {
     render(<Harness onNavigate={vi.fn()} />);
     await screen.findByRole('option', { name: /Alpha/ });
-    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Attention' })).getByRole('option', { name: /prj-1 tarea 2/ })).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Atención' })).getByRole('option', { name: /prj-1 tarea 2/ })).toBeTruthy());
 
-    const group = screen.getByRole('group', { name: 'Attention' });
+    const group = screen.getByRole('group', { name: 'Atención' });
     expect(within(group).getAllByRole('option')).toHaveLength(2);
     expect(within(group).getByRole('option', { name: /prj-1 tarea 2/ }).textContent).toContain('Destino task');
     fireEvent.change(input(), { target: { value: 'run-9' } });
@@ -220,7 +220,7 @@ describe('JumpPaletteHost · lecturas', () => {
     core({ fail: { tasks_by_project: (args) => args.projectId === 'prj-2' } });
     render(<Harness onNavigate={vi.fn()} />);
     await screen.findByRole('option', { name: /prj-1 tarea 120/ });
-    const taskGroup = screen.getByRole('group', { name: 'Tasks' });
+    const taskGroup = screen.getByRole('group', { name: 'Tareas' });
     // prj-1 (120), prj-3 (3), prj-5 (1) y prj-6 (2); prj-2 falla y prj-4 está vacío.
     await waitFor(() => expect(within(taskGroup).getAllByRole('option')).toHaveLength(126));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('No se pudieron leer las Tasks de 1 Project.'));
@@ -272,7 +272,7 @@ describe('JumpPaletteHost · navegación y foco', () => {
 
     fireEvent.click(trigger);
     await screen.findByRole('option', { name: /Alpha/ });
-    await waitFor(() => expect(screen.getByRole('group', { name: 'Attention' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Atención' })).toBeTruthy());
     fireEvent.change(input(), { target: { value: 'att-2' } });
     fireEvent.keyDown(input(), { key: 'Enter' });
     expect(onNavigate).toHaveBeenLastCalledWith({ kind: 'attention', attentionId: 'att-2', targetKind: 'run', targetId: 'run-9', projectId: null });

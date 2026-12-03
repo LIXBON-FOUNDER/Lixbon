@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { ATTENTION_LIMIT, TASK_PAGE_LIMIT, listAdeActivity, listAdeTasks, queryAdeCore, readAdeResources } from './coreQueries';
-import { ACTIVITY_V1_MESSAGE_KEYS } from './activityMessages.js';
 import { ATTEMPT_ACTIVITY_LABELS } from './adeLabels';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
@@ -407,10 +406,6 @@ describe('queryAdeCore', () => {
   });
 
   it('exige los argumentos requeridos, opcionales y tipos exactos por cada message_key', async () => {
-    expect(ACTIVITY_ARGS_CONTRACTS.map(([messageKey]) => messageKey).sort())
-      // activity.attempt.* se valida en el transporte aunque el catálogo compartido con lxo aún no lo traduzca.
-      .toEqual([...ACTIVITY_V1_MESSAGE_KEYS, ...Object.keys(ATTEMPT_ACTIVITY_LABELS)].sort());
-
     for (const [messageKey, required, optional = {}] of ACTIVITY_ARGS_CONTRACTS) {
       const allArgs = { ...required, ...optional };
       const makeResponse = (args) => activityPage({

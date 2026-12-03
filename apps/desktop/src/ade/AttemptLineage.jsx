@@ -6,6 +6,7 @@ import { AttemptRace } from './AttemptRace';
 import { StatusText } from './CoreModelNotice';
 import { MAX_COMPARED } from './compareContract';
 import { useCoreQuery } from './useCoreQuery';
+import { agentName, attemptLetter } from './adeView';
 
 /**
  * LXO-145/153 · De dónde salió un intento y qué Forks nacieron de él (`attempt_lineage`), más la acción de bifurcar. La procedencia es la
@@ -30,26 +31,25 @@ export function AttemptLineage({ attempt, onOpenAttempt, active = true }) {
   return (
     <div className="ade-lineage" data-testid="attempt-lineage">
       {origin && (
-        <p data-testid="attempt-lineage-origin">
+        <p className="ade-p" data-testid="attempt-lineage-origin">
           Bifurcado del intento{' '}
           {onOpenAttempt
-            ? <button type="button" className="lk" onClick={open(origin.task_id, origin.attempt_id)} data-testid="attempt-lineage-origin-open"><span className="mono">{origin.attempt_id}</span></button>
-            : <span className="mono">{origin.attempt_id}</span>}
+            ? <button type="button" className="lk" onClick={open(origin.task_id, origin.attempt_id)} data-testid="attempt-lineage-origin-open">{attemptLetter(origin.n)}</button>
+            : attemptLetter(origin.n)}
           {' '}· {STRATEGY_TEXT[origin.strategy]}
           {origin.overrides.length > 0 && <> · {origin.overrides.map((o) => OVERRIDE_TEXT[o]).join('; ')}</>}
-          {origin.package_id && <> · paquete <code className="mono">{origin.package_id.slice(0, 19)}…</code></>}
         </p>
       )}
       {forks.length > 0 && (
         <>
-          <h4 className="ssec__label">Bifurcaciones de este intento ({forks.length})</h4>
-          <ul className="ade-attempt__artifacts" aria-label="Bifurcaciones" data-testid="attempt-lineage-forks">
+          <span className="ds-cap">Bifurcaciones de este intento · {forks.length}</span>
+          <ul className="ade-lineage-list" aria-label="Bifurcaciones" data-testid="attempt-lineage-forks">
             {forks.map((fork) => (
               <li key={fork.attempt_id} data-fork={fork.attempt_id}>
                 {onOpenAttempt
-                  ? <button type="button" className="lk" onClick={open(fork.task_id, fork.attempt_id)}><span className="mono">{fork.attempt_id}</span></button>
-                  : <span className="mono">{fork.attempt_id}</span>}
-                {' · '}{[fork.provider, fork.model].filter(Boolean).join(' · ')}
+                  ? <button type="button" className="lk" onClick={open(fork.task_id, fork.attempt_id)}>{agentName(fork.provider)}</button>
+                  : agentName(fork.provider)}
+                {fork.model ? ` · ${fork.model}` : ''}
                 {' · '}{STRATEGY_TEXT[fork.strategy]}
                 {' · '}<StatusText info={attemptStatusInfo(fork.status)} />
               </li>
@@ -61,7 +61,7 @@ export function AttemptLineage({ attempt, onOpenAttempt, active = true }) {
         <div className="nat__actions">
           <button
             type="button"
-            className="btn btn--ghost btn--sm"
+            className="x-btn x-sm"
             onClick={() => setComparing(origin ? [origin.attempt_id, attempt.id] : withForks)}
             data-testid="attempt-lineage-compare"
           >
@@ -71,9 +71,11 @@ export function AttemptLineage({ attempt, onOpenAttempt, active = true }) {
         </div>
       )}
       {comparing && <AttemptCompare attemptIds={comparing} active={active} onClose={() => setComparing(null)} onOpenAttempt={onOpenAttempt} />}
-      <AttemptFork attempt={attempt} onForked={state.retry} onOpenAttempt={onOpenAttempt} active={active} />
-      {/* Race (LXO-216): varios candidatos comparables a la vez; cerrado hasta que se pide. */}
-      <AttemptRace attempt={attempt} onOpenAttempt={onOpenAttempt} active={active} />
+      {/* Bifurcar y Race (LXO-216) son botones que abren su formulario en un modal. */}
+      <div className="ade-lineage-acts">
+        <AttemptFork attempt={attempt} onForked={state.retry} onOpenAttempt={onOpenAttempt} active={active} />
+        <AttemptRace attempt={attempt} onOpenAttempt={onOpenAttempt} active={active} />
+      </div>
     </div>
   );
 }

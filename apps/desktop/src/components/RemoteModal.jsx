@@ -7,18 +7,20 @@ import { useRemoteStore } from '../store/remoteStore';
 import { useChatStore } from '../store/chatStore';
 import { useAppStore } from '../store/appStore';
 import { ClaudeMark, LogoMark } from './Logo';
-import { IconCopy, IconCheck, IconEye, IconTerminal, IconClip } from './Icons';
+import { IconCopy, IconCheck } from './Icons';
+import { Icono } from '@lixbon/icons';
 
 const AGENTS = {
   lixbon: { name: 'Lixbon', lead: 'el agente de Lixbon' },
   claude: { name: 'Claude Code', lead: 'Claude Code' },
 };
 
-const FEATURES = [
-  { Icon: IconEye, title: 'En vivo', desc: 'Archivos, comandos y respuestas del agente mientras ocurren.' },
-  { Icon: IconClip, title: 'Adjuntos y menciones', desc: 'Manda fotos, documentos y @archivos del proyecto desde el teléfono.' },
-  { Icon: IconCheck, title: 'Aprobaciones y comandos', desc: 'Acepta cambios y usa los comandos "/" del agente.' },
-  { Icon: IconTerminal, title: 'En esta máquina', desc: 'Todo se sigue ejecutando aquí; el teléfono solo lo maneja.' },
+// Lo que se puede hacer desde el teléfono, en una palabra o dos cada cosa.
+const CAPS = [
+  { icon: 'ojo', label: 'Verlo en vivo' },
+  { icon: 'hecho', label: 'Aprobar cambios' },
+  { icon: 'clip', label: 'Mandar archivos' },
+  { icon: 'comando', label: 'Usar comandos' },
 ];
 
 function AgentMark({ agent, size }) {
@@ -52,31 +54,30 @@ export function RemoteModal() {
 
   if (!active) {
     return (
-      <div className={`remote remote--${agent}`}>
-        <div className="remote__hero">
-          <span className="remote__icon"><AgentMark agent={agent} size={20} /></span>
-          <div>
-            {badge}
-            <h3 className="remote__title">Maneja {info.lead} desde el teléfono</h3>
-            <p className="remote__lead">
-              La sesión aparece en la sección <strong>Remoto</strong> de la app Lixbon con su nombre y su agente. Sin la app, el QR la abre en la web.
-            </p>
-          </div>
+      <div className={`rmt rmt--${agent}`}>
+        <div className="rmt__art" aria-hidden="true">
+          <span className="rmt__dev"><Icono nombre="monitor" size={26} /></span>
+          <span className="rmt__wire" />
+          <span className="rmt__dev rmt__dev--phone"><Icono nombre="movil" size={26} /></span>
         </div>
-        <ul className="remote__features">
-          {FEATURES.map(({ Icon, title, desc }) => (
-            <li key={title}>
-              <span className="remote__ficon"><Icon size={14} /></span>
-              <span><strong>{title}</strong>{desc}</span>
-            </li>
+        <h3 className="rmt__title">Maneja {info.lead} desde el teléfono</h3>
+        <p className="rmt__lead">Ábrelo en la app Lixbon › <strong>Remoto</strong> o escanea el QR. Todo se sigue ejecutando en esta máquina.</p>
+        <div className="rmt__ctx">
+          <AgentMark agent={agent} size={14} />
+          <span>{info.name}</span>
+          {workspace && <><span className="rmt__dot">·</span><code>{workspace}</code></>}
+        </div>
+        <ul className="rmt__caps">
+          {CAPS.map(({ icon, label }) => (
+            <li key={label}><Icono nombre={icon} size={16} />{label}</li>
           ))}
         </ul>
-        {error && <p className="remote__error">{error}</p>}
-        <div className="remote__actions">
-          <button className="pill-btn pill-btn--primary" onClick={start} disabled={starting}>
-            {starting ? 'Creando sesión…' : `Controlar ${info.name} en remoto`}
-          </button>
-        </div>
+        {error && (
+          <p className="rmt__error" role="alert"><Icono nombre="sin-conexion" size={16} />{error}</p>
+        )}
+        <button className="x-btn x-pri rmt__go" onClick={start} disabled={starting} aria-busy={starting || undefined}>
+          {starting ? 'Creando sesión…' : error ? 'Reintentar' : 'Crear sesión remota'}
+        </button>
       </div>
     );
   }

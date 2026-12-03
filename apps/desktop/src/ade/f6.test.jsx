@@ -42,7 +42,7 @@ describe('F6 boundaries', () => {
       if (p.query === 'attempt_workspace') return { v: 1, ...attempt, attempt_id: attempt.id, worktree_id: 'wt1', root: '/repo/wt', file: null };
     });
     render(<AttemptOwnership attempt={attempt} />); await flush();
-    fireEvent.click(await screen.findByText('Take Over…'));
+    fireEvent.click(await screen.findByText('Tomar el control'));
     fireEvent.click(screen.getByText('Confirmar')); await flush();
     expect(open).not.toHaveBeenCalled();
     expect(screen.getByText('Esperando confirmación del Core…')).toBeTruthy();
@@ -59,7 +59,7 @@ describe('F6 boundaries', () => {
       if (cmd === 'orch_call') throw new Error('failed/stop_timeout');
     });
     render(<AttemptOwnership attempt={attempt} />); await flush();
-    fireEvent.click(await screen.findByText('Take Over…')); fireEvent.click(screen.getByText('Confirmar')); await flush();
+    fireEvent.click(await screen.findByText('Tomar el control')); fireEvent.click(screen.getByText('Confirmar')); await flush();
     expect(invoke.mock.calls.some(([, p]) => p.query === 'attempt_workspace')).toBe(false);
     expect(screen.getByText('El agente tiene el control.')).toBeTruthy();
   });
@@ -74,20 +74,20 @@ describe('F6 boundaries', () => {
     });
     useWorkbenchStore.setState({ mode: 'editor' });
     const { rerender } = render(<AttemptTransfer attempt={attempt} source={{ file: 'first.rs', revision: 'abcdef1', line: 2 }} />);
-    fireEvent.click(screen.getByText('Delegate…')); await flush();
-    expect(screen.getByRole('button', { name: 'Confirmar transferencia' }).disabled).toBe(true);
+    fireEvent.click(screen.getByText('Delegar en otro agente')); await flush();
+    expect(screen.getByRole('button', { name: 'Delegar' }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Proveedor receptor'), { target: { value: 'fake-completo' } });
     fireEvent.change(screen.getByLabelText('Encargo'), { target: { value: 'Arregla los errores' } });
-    fireEvent.click(screen.getByLabelText('Crear una Task nueva desde este origen'));
-    fireEvent.click(screen.getByText('Construir y verificar ContextPackage')); await flush();
+    fireEvent.click(screen.getByLabelText('Crear una tarea nueva para esto'));
+    fireEvent.click(screen.getByText('Preparar el contexto')); await flush();
     fireEvent.click(screen.getByLabelText(/Revisé el origen/));
     // Changing the editor selection must not retarget the open transfer.
     rerender(<AttemptTransfer attempt={attempt} source={{ file: 'other.rs', revision: 'bbbbbbb', line: 9 }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar transferencia' })); await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Delegar' })); await flush();
     const sent = invoke.mock.calls.find(([, p]) => p.cmd === 'attempt_delegate')?.[1];
     expect(sent.args).toMatchObject({ file: 'first.rs', revision: 'abcdef1', line: 2, new_task: true, provider: 'fake-completo' });
     expect(useWorkbenchStore.getState().mode).toBe('editor');
-    expect(screen.getByText('Abrir Attempt nuevo')).toBeTruthy();
+    expect(screen.getByText('Abrir el intento nuevo')).toBeTruthy();
   });
 
   it('resolves a warm link through Core and refuses stale navigation until explicit confirmation', async () => {
@@ -112,11 +112,11 @@ describe('F6 boundaries', () => {
       if (p.cmd === 'attempt_handoff') throw new Error('context_package_source_mismatch');
     });
     render(<AttemptTransfer attempt={{ ...attempt, status: 'done' }} />);
-    fireEvent.click(screen.getByText('Agent Handoff…')); await flush();
+    fireEvent.click(screen.getByText('Pasar el relevo')); await flush();
     fireEvent.change(screen.getByLabelText('Proveedor receptor'), { target: { value: 'fake-completo' } });
-    fireEvent.click(screen.getByText('Construir y verificar ContextPackage')); await flush();
+    fireEvent.click(screen.getByText('Preparar el contexto')); await flush();
     fireEvent.click(screen.getByLabelText(/Revisé el origen/));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar transferencia' })); await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Pasar el relevo' })); await flush();
     const sent = invoke.mock.calls.find(([, p]) => p.cmd === 'attempt_handoff')[1];
     expect(sent.args).toEqual({ task_id: 't3', from_attempt_id: 't3-a1', provider: 'fake-completo', package_id: pkg.package_id });
     expect(screen.getByTestId('context-preview-valid')).toBeTruthy();
@@ -128,7 +128,7 @@ describe('F6 boundaries', () => {
     invoke.mockImplementation(async (_, p) => p.query === 'attempt_return_preview'
       ? owner({ owner: 'human', can_return: true }) : p.query === 'provider_capabilities' ? live() : null);
     render(<AttemptOwnership attempt={attempt} />); await flush();
-    fireEvent.click(screen.getByText('Return to Agent…'));
+    fireEvent.click(screen.getByText('Devolver al agente'));
     expect(screen.getByRole('button', { name: 'Confirmar' }).disabled).toBe(true);
     expect(invoke.mock.calls.some(([c]) => c === 'orch_call')).toBe(false);
   });

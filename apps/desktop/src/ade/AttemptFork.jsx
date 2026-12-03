@@ -3,6 +3,8 @@ import { describeCommandError, forkAttempt, newRequestId } from './attemptComman
 import { statusBadges, sizeEstimate } from './contextPreviewModel';
 import { queryAdeCore } from './coreQueries';
 import { useProviderCapabilities } from './useProviderCapabilities';
+import { AdeModal } from './AdeModal';
+import { Icono } from '@lixbon/icons';
 import './NewAttemptForm.css';
 import { createPortal } from 'react-dom';
 import { Modal } from '../components/Modal';
@@ -123,12 +125,10 @@ export function AttemptFork({ attempt, onForked, onOpenAttempt, active = true, c
           )}
         </p>
       )}
-      {!open ? (
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(true)} data-testid="attempt-fork-open">{compact && <IconGitBranch size={16} />}{compact ? 'Nuevo intento' : 'Bifurcar…'}</button>
-      ) : (
-        <ForkSurface compact={compact} onClose={() => { if (!busy) { setOpen(false); setError(null); } }}>
+      <button type="button" className="x-btn ade-lineage-btn" onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="attempt-fork-open"><Icono nombre="bifurcar" size={16} />Bifurcar</button>
+      {open && (
+        <AdeModal title="Bifurcar este intento" sub={`Un intento nuevo a partir de ${attempt.id} (${attempt.provider})`} icon="bifurcar" onClose={() => { if (!busy) { setOpen(false); setError(null); } }}>
         <form className="nat__form" onSubmit={submit} data-testid="attempt-fork-form">
-          <h3 className="ssec__label">Bifurcar este intento</h3>
           <p className="nat__hint" data-testid="attempt-fork-source">
             Crea un intento <strong>nuevo</strong> a partir de <code className="mono">{attempt.id}</code> ({attempt.provider}). Este intento no se modifica y puede seguir corriendo.
           </p>
@@ -196,11 +196,11 @@ export function AttemptFork({ attempt, onForked, onOpenAttempt, active = true, c
             </div>
           )}
           <div className="nat__actions">
-            <button type="submit" className="btn btn--primary btn--sm" disabled={!ready} data-testid="attempt-fork-submit">{busy ? 'Pidiendo…' : 'Bifurcar'}</button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={!ready && !busy} aria-busy={busy || undefined} data-testid="attempt-fork-submit">Bifurcar</button>
             <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => { setOpen(false); setError(null); }}>Cancelar</button>
           </div>
         </form>
-        </ForkSurface>
+        </AdeModal>
       )}
     </section>
   );

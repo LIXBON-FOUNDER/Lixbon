@@ -1,24 +1,44 @@
-import { FileIcon } from '@lixbon/icons/file-icons';
-// ChatMessage.jsx — una burbuja del chat (usuario / asistente / error).
-// Las filas de herramienta se agrupan aparte en ToolGroup (las llama ChatPanel).
+// ChatMessage.jsx — un mensaje del hilo (tableros 05 y 06): lo que pides va en una
+// burbuja a la derecha (x-you); la respuesta del agente es texto corrido (x-ans) con el
+// código citado en lila. Las filas de herramienta se agrupan aparte en ToolGroup.
 import { memo, useEffect, useState } from 'react';
 import { ChatMarkdown } from './ChatMarkdown';
 import { useChatStore } from '../store/chatStore';
-import { IconGlobe, IconFileCode, IconCheck } from '../components/Icons';
+import { IconGlobe, IconCheck, IconChevronRight } from '../components/Icons';
 import { ClaudeMark, LogoMark } from '../components/Logo';
+import { FileIcon } from '../editor/FileIcon';
+import { StatusIcon } from '../components/StatusIcon';
 import { IdeCard } from './ClaudeCards';
 import { splitDocs } from '../lib/docBlocks';
 import { useThemeMode } from '../editor/themeMode';
+import { ActionButton } from '../components/ActionButton';
+import { useAppStore } from '../store/appStore';
 
-/** Línea "en vivo" del agente entre acciones: el prisma animado + texto mono +
-    cursor parpadeante, como la última línea del mockup. */
-function LiveStatus({ text, motion = 'destello' }) {
+const projectName = (root) => (root ? root.replace(/[\\/]+$/, '').split(/[\\/]/).pop() : '');
+
+/** Entre acciones, Lixbon no dice solo «Pensando»: dice qué hace y dónde, y cada frase con su
+    movimiento del rombo, para que no se quede fijo en una animación y un verbo. */
+const THINKING = [
+  { text: (p) => `Pensando el siguiente paso${p ? ` en ${p}` : ''}`, mode: 'destellos' },
+  { text: (p) => `Planeando los cambios${p ? ` de ${p}` : ''}`, mode: 'prisma' },
+  { text: (p) => `Repasando lo que ya hizo${p ? ` en ${p}` : ''}`, mode: 'lineas' },
+];
+
+/** La línea de trabajo de Lixbon entre acciones: el rombo de luces y la frase con su nube. */
+function LiveStatus({ text, mode }) {
+  const project = projectName(useAppStore((s) => s.workspaceRoot));
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (text) return undefined;
+    const t = setInterval(() => setI((n) => n + 1), 4800);
+    return () => clearInterval(t);
+  }, [text]);
+  const now = text ? { text, mode: mode || 'escribir' } : { text: THINKING[i % THINKING.length].text(project), mode: THINKING[i % THINKING.length].mode };
   return (
-    <div className="msg__live">
-      <LogoMark size={16} motion={motion} />
-      <span className="msg__live-text">{text}</span>
-      <span className="msg__caret" aria-hidden="true" />
-    </div>
+    <span className="x-work">
+      <LogoMark size={27} working mode={now.mode} />
+      <span className="lx-nube">{now.text}</span>
+    </span>
   );
 }
 
@@ -36,11 +56,11 @@ function ClaudeLive() {
   const secs = Math.floor((now - start) / 1000);
   const verb = CLAUDE_VERBS[Math.floor(secs / 3) % CLAUDE_VERBS.length];
   return (
-    <div className="msg__live msg__live--claude">
-      <ClaudeMark size={13} className="claudemark--live" />
-      <span className="msg__live-text">{verb}…</span>
-      {secs >= 3 && <span className="msg__live-secs mono">{secs} s</span>}
-    </div>
+    <span className="x-work">
+      <ClaudeMark size={16} className="claudemark--live" />
+      <span className="x-shim">{verb}…</span>
+      {secs >= 3 && <span className="t">{secs} s</span>}
+    </span>
   );
 }
 
@@ -131,10 +151,12 @@ function PlanActions() {
   const busy = useChatStore((s) => s.streaming);
   const focus = () => document.querySelector('.chat-inputbar__textarea')?.focus();
   return (
-    <div className="planbar">
-      <span className="planbar__text">¿Lo ejecuto? Pasará a modo Agente.</span>
-      <button className="planbar__alt" onClick={focus}>Ajustar el plan</button>
-      <button className="pill-btn pill-btn--primary planbar__go" disabled={busy} onClick={runPlan}>Ejecutar plan</button>
+    <div className="x-need x-plan">
+      <span className="x-plan-t">¿Lo ejecuto? Pasará al modo Editar.</span>
+      <span className="x-need-actions">
+        <ActionButton className="x-btn x-pri x-sm" disabled={busy} onClick={runPlan}>Ejecutar el plan</ActionButton>
+        <button type="button" className="x-btn x-gho x-sm" onClick={focus}>Ajustar el plan</button>
+      </span>
     </div>
   );
 }
@@ -377,37 +399,31 @@ export const ChatMessage = memo(function ChatMessage({ message, streaming }) {
   if (message.role === 'cmd') return <CommandCard message={message} />;
   if (message.role === 'user' && message.command) {
     return (
-      <div className="msg msg--user msg--cmd">
-        <span className="msg__cmdname">/{message.command.name}</span>
-        {message.command.args && <span className="msg__cmdargs">{message.command.args}</span>}
+      <div className="x-you x-you--cmd">
+        <span className="x-icode">/{message.command.name}</span>
+        {message.command.args && <span> {message.command.args}</span>}
       </div>
     );
   }
   if (message.role === 'user') {
     const { docs, text } = splitDocs(message.content);
+    const attached = [
+      ...(message.context ? [{ key: 'ctx', name: message.context.name, note: message.context.selection ? 'selección' : '', title: 'Se adjuntó como contexto' }] : []),
+      ...docs.map((name, i) => ({ key: `d${i}`, name, title: 'Documento adjunto' })),
+      ...(message.mentions || []).map((name, i) => ({ key: `m${i}`, name, title: 'Archivo mencionado' })),
+    ];
     return (
-      <div className="msg msg--user">
-        {message.context && (
-          <span className="msg__ctx" title="Se adjuntó como contexto">
-            <FileIcon nombre={message.context.name} size={16} />
-            {message.context.name}
-            {message.context.selection ? ' (selección)' : ''}
+      <div className="x-you">
+        {attached.length > 0 && (
+          <span className="x-chips x-you-chips">
+            {attached.map((a) => (
+              <span key={a.key} className="x-chf" title={a.title}><FileIcon name={a.name} size={16} />{a.name}{a.note && <span className="x-you-note"> · {a.note}</span>}</span>
+            ))}
           </span>
         )}
-        {docs.map((name, i) => (
-          <span key={`d${i}`} className="msg__ctx" title="Documento adjunto">
-            <FileIcon nombre={name} size={16} />
-            {name}
-          </span>
-        ))}
-        {message.mentions?.map((name, i) => (
-          <span key={`m${i}`} className="msg__ctx" title="Archivo mencionado"><FileIcon nombre={name} size={16} />@{name}</span>
-        ))}
         {message.images?.length > 0 && (
-          <div className="msg__images">
-            {message.images.map((src, i) => (
-              <img key={i} src={src} alt={`adjunto ${i + 1}`} />
-            ))}
+          <div className="x-you-images">
+            {message.images.map((src, i) => <img key={i} src={src} alt={`Imagen adjunta ${i + 1}`} />)}
           </div>
         )}
         {text}
@@ -416,7 +432,7 @@ export const ChatMessage = memo(function ChatMessage({ message, streaming }) {
   }
 
   if (message.role === 'error') {
-    return <div className="msg msg--error">{message.content}</div>;
+    return <div className="c-aviso c-aviso--err x-msg-aviso"><span className="ic"><StatusIcon status="failed" size={16} /></span><span>{message.content}</span></div>;
   }
 
   // Aviso del propio IDE (contexto recortado, tope de pasos…): no es del
@@ -425,29 +441,24 @@ export const ChatMessage = memo(function ChatMessage({ message, streaming }) {
   if (message.role === 'compact') return <CompactDivider message={message} />;
 
   if (message.role === 'note') {
-    return <div className="msg msg--note">{message.content}</div>;
+    return <div className="c-aviso c-aviso--info x-msg-aviso"><span className="ic"><StatusIcon status="need" size={16} /></span><span>{message.content}</span></div>;
   }
 
   return (
-    <div className="msg msg--assistant">
-      <div className="msg__agent">
-        {message.engine === 'claude'
-          ? <ClaudeMark size={16} className="msg__agent-logo" />
-          : <img src="/favicon.svg" alt="" className="msg__agent-logo" draggable={false} />}
-        <span className="msg__agent-name">{message.engine === 'claude' ? 'Claude Code' : 'Agente'}</span>
-      </div>
+    <div className="x-ans">
       {message.thinking && (
-        <details className="msg-think">
-          <summary className="msg-think__summary">
+        <details className="x-disc x-think">
+          <summary className="x-fold">
             {message.thinkMs != null ? `Pensó ${Math.max(1, Math.round(message.thinkMs / 1000))} s` : 'Pensando…'}
+            <IconChevronRight size={14} className="x-chev" />
           </summary>
-          <div className="msg-think__body">{message.thinking}</div>
+          <div className="x-think-body">{message.thinking}</div>
         </details>
       )}
       {message.sources?.length > 0 && (
-        <div className="msg-sources">
-          <span className="msg-sources__title"><IconGlobe size={13} /> Fuentes</span>
-          <ol className="msg-sources__list">
+        <div className="x-sources">
+          <span className="x-sources-t"><IconGlobe size={14} /> Fuentes</span>
+          <ol>
             {message.sources.map((s, i) => (
               <li key={i}><a href={s.url} target="_blank" rel="noreferrer">{s.title || s.url}</a></li>
             ))}
@@ -459,12 +470,12 @@ export const ChatMessage = memo(function ChatMessage({ message, streaming }) {
       ) : message.content ? (
         <>
           <ChatMarkdown>{message.content}</ChatMarkdown>
-          {streaming && <span className="msg__caret" aria-hidden="true" />}
+          {streaming && <span className="x-caret" aria-hidden="true" />}
         </>
       ) : message.generating ? (
-        <LiveStatus motion="talla" text={`Generando cambio… (${(message.generating / 1000).toFixed(1)}k caracteres)`} />
+        <LiveStatus mode="escribir" text={`Escribiendo el cambio${message.file ? ` en ${message.file}` : ''} · ${(message.generating / 1000).toFixed(1)}k caracteres`} />
       ) : (
-        streaming && (message.engine === 'claude' ? <ClaudeLive /> : <LiveStatus text="Pensando…" />)
+        streaming && (message.engine === 'claude' ? <ClaudeLive /> : <LiveStatus />)
       )}
       {message.plan && !streaming && <PlanActions />}
     </div>

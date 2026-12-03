@@ -1,6 +1,6 @@
-import { StatusIcon } from '@lixbon/icons/status';
-// StatusBar.jsx — línea de estado: git, agente, cursor, lenguaje y conexión.
-import { useEffect } from 'react';
+// StatusBar.jsx — barra de estado de los tableros 05 y 06: rama, problemas, agente y cuota a
+// la izquierda; cursor y lenguaje (en el Editor) y conexión a la derecha.
+import { Suspense, lazy, useEffect } from 'react';
 import { useAppStore } from '../store/appStore';
 import { useUsageStore, resetLabel } from '../store/usageStore';
 import { useClaudeUsage } from '../store/claudeSession';
@@ -11,12 +11,46 @@ import { useChatStore, useOpenSessions, useSessionsStore } from '../store/chatSt
 import { useFileViewStore } from '../store/fileViewStore';
 import { useWorkbenchStore } from '../store/workbenchStore';
 import { languageLabel } from '../editor/languages';
-import { ProgressRing } from '../components/Ring';
-import { LogoMark } from '../components/Logo';
-import { IconGitBranch } from '../components/Icons';
-import { usePreviewStatusActive, PreviewStatusUsage, PreviewStatusHosts, previewHostName } from '../ade/preview/PreviewStatusItems';
+import { LogoMark, ClaudeMark } from '../components/Logo';
+import { StatusIcon } from '../components/StatusIcon';
+import { IconModeOrch } from '../components/IdeIcons';
+import { openInAde, useIdeAttempt } from '../ade/f6Navigation';
+import { useHosts, isOnline } from '../ade/AdeHosts';
+import { Icono } from '@lixbon/icons';
+import { RunMark } from '../components/RunMark';
+import { ShareButton } from '../components/SharePanel';
+import { BranchSwitcher } from './BranchSwitcher';
 
-// Cupo del plan de Claude (sesión y semana), según Claude Code.
+// Los chats de Team en la barra (se cargan aparte: el código de Team pesa).
+const ChatHeads = lazy(() => import('../team/dock/ChatHeads'));
+
+/** ADE: «3 de 4 hosts en línea»; abre el lateral Hosts. */
+function HostsStatus() {
+  const { hosts } = useHosts(true);
+  if (!hosts.length) return null;
+  const now = Date.now();
+  const online = hosts.filter((h) => isOnline(h, now)).length;
+  return (
+    <button type="button" className="x-sbar-btn" onClick={() => useWorkbenchStore.getState().showAdeSide('hosts')} title="Ver los hosts">
+      <Icono nombre="servidor" size={15} />
+      {online} de {hosts.length} {hosts.length === 1 ? 'host' : 'hosts'} en línea
+    </button>
+  );
+}
+
+/** «Claude Code ▬ 72 % usado»: la barra pasa a ámbar desde el 70 % y a rojo desde el 90 %. */
+function Usage({ mark, name, pct, title, onClick }) {
+  const tone = pct >= 90 ? 'var(--danger)' : pct >= 70 ? 'var(--warn)' : 'var(--ink-soft)';
+  return (
+    <button type="button" className="x-sbar-btn" onClick={onClick} title={title}>
+      {mark}
+      {name}
+      <span className="c-prog x-sbar-prog" aria-hidden="true"><i style={{ width: `${pct}%`, background: tone }} /></span>
+      {pct} % usado
+    </button>
+  );
+}
+
 function ClaudeUsage() {
   const usage = useClaudeUsage();
   const session = liveWindow(usage.session);
@@ -24,19 +58,16 @@ function ClaudeUsage() {
   if (!session && !week) return null;
   const pct = Math.min(100, Math.round(session?.percent ?? 0));
   const wk = Math.min(100, Math.round(week?.percent ?? 0));
-  return (
-    <span className="statusbar__item" title={`Plan de Claude · sesión ${pct}% · semana ${wk}%. Escribe /usage para actualizarlo.`}>
-      <ProgressRing value={pct} size={14} stroke={3} />
-      Claude · {pct}% sesión · {wk}% semana
-    </span>
-  );
+  return <Usage mark={<ClaudeMark size={15} />} name="Claude Code" pct={pct} title={`Plan de Claude · sesión ${pct} % · semana ${wk} %. Escribe /usage para actualizarlo.`} />;
 }
 
 const CONN = { connected: 'Conectado', connecting: 'Conectando…', disconnected: 'Sin conexión' };
+const CONN_TONE = { connected: 'var(--ok)', connecting: 'var(--warn)', disconnected: 'var(--danger)' };
 
 export function StatusBar() {
   const { connectionStatus, latency, workspaceRoot } = useAppStore();
-  const { branch, ahead, behind, changes, isRepo } = useGitStore();
+  const { branch, isRepo } = useGitStore();
+  const ideScope = useIdeAttempt((s) => s.scope);
   const streaming = useChatStore((s) => s.streaming);
   const waiting = useChatStore((s) => !!s.pendingApproval || !!s.pendingQuestion);
   const activePath = useFileViewStore((s) => s.activePath);
@@ -49,7 +80,6 @@ export function StatusBar() {
   const bgWaiting = background.find((o) => o.waiting);
   const session = useUsageStore((s) => s.buckets?.session);
   const loadUsage = useUsageStore((s) => s.load);
-  const preview = usePreviewStatusActive();
   const checker = useProblemsStore((s) => s.checker);
   const { errors, warnings } = problemCounts(useProblemsStore((s) => s.problems));
   const showProblems = () => {
@@ -60,68 +90,67 @@ export function StatusBar() {
 
   useEffect(() => { if (!streaming) loadUsage(true); }, [streaming, loadUsage]);
 
+  const problems = errors
+    ? { tone: 'var(--danger)', status: 'code-error', text: `${errors} ${errors === 1 ? 'error' : 'errores'}` }
+    : warnings
+      ? { tone: 'var(--warn)', status: 'need', text: `${warnings} ${warnings === 1 ? 'aviso' : 'avisos'}` }
+      : null;
+
   return (
-    <footer className="statusbar">
-      {workspaceRoot && isRepo && branch && (
-        <button className="statusbar__item statusbar__item--strong" onClick={() => setMode('git')}>
-          <IconGitBranch size={12} />
-          {branch}
-          {(ahead > 0 || behind > 0) && <span>{ahead > 0 ? ` ↑${ahead}` : ''}{behind > 0 ? ` ↓${behind}` : ''}</span>}
+    <footer className="x-sbar">
+      {workspaceRoot && isRepo && branch && <BranchSwitcher />}
+      {ideScope && ideScope.root === workspaceRoot && mode !== 'orch' && (
+        <button type="button" className="x-sbar-btn" onClick={() => openInAde(ideScope)} title={`Tarea ${ideScope.task_id} · ${ideScope.host ?? 'equipo no informado'} · Abrir en el ADE`}>
+          <IconModeOrch size={15} />
+          Intento del ADE
         </button>
       )}
-      {changes.length > 0 && <span className="statusbar__item">{changes.length} cambios</span>}
+      {checker && problems && (
+        <button type="button" className="x-sbar-btn" style={{ color: problems.tone }} onClick={showProblems} title="Problemas">
+          <StatusIcon status={problems.status} size={15} />
+          {problems.text}
+        </button>
+      )}
       {(streaming || waiting) && (
-        <button className="statusbar__item statusbar__item--agent" onClick={() => setMode('agent')}>
-          <StatusIcon kind={waiting ? 'permission' : 'working'} size={16} />
-          {waiting ? 'El agente espera tu respuesta' : title ? `${title} · trabajando` : 'Agente trabajando'}
+        <button type="button" className="x-sbar-btn" onClick={() => setMode('agent')}>
+          {waiting ? <StatusIcon status="permission" size={15} /> : <RunMark state="progress" size={15} />}
+          {waiting ? 'El agente espera tu respuesta' : title ? `${title} · trabajando` : 'El agente está trabajando'}
         </button>
-      )}
-      {checker && (
-        <button className={`statusbar__item ${errors ? 'statusbar__item--err' : ''}`} onClick={showProblems} title="Problemas">
-          {errors > 0 && <StatusIcon kind="code-error" size={16} />}{errors} {errors === 1 ? 'error' : 'errores'}{warnings ? ` · ${warnings} ${warnings === 1 ? 'aviso' : 'avisos'}` : ''}
-        </button>
-      )}
-      {preview && (
-        <>
-          <span className="statusbar__sep" aria-hidden="true" />
-          <PreviewStatusUsage />
-        </>
       )}
       {background.length > 0 && (
         <button
-          className="statusbar__item statusbar__item--agent"
+          type="button"
+          className="x-sbar-btn"
           onClick={() => { useSessionsStore.getState().activate((bgWaiting || background[0]).key); setMode('agent'); }}
           title="Agentes trabajando en otras conversaciones"
         >
-          <StatusIcon kind={bgWaiting ? 'permission' : 'working'} size={16} />
-          {bgWaiting ? `«${bgWaiting.title || 'Otro agente'}» espera tu permiso` : `${background.length} ${background.length === 1 ? 'agente más' : 'agentes más'} trabajando`}
+          {bgWaiting ? <StatusIcon status="permission" size={15} /> : <RunMark state="progress" size={15} />}
+          {bgWaiting ? `«${bgWaiting.title || 'Otro agente'}» te pide permiso` : `${background.length} ${background.length === 1 ? 'agente más' : 'agentes más'} trabajando`}
         </button>
       )}
-      <div className="statusbar__fill" />
+      {engine === 'claude' && <ClaudeUsage />}
+      {engine !== 'claude' && session && !session.unlimited && (
+        <Usage
+          mark={<LogoMark size={15} />}
+          name="Lixbon"
+          pct={Math.min(100, Math.round(session.percent || 0))}
+          title={`Sesión ${Math.round(session.percent || 0)} % · ${resetLabel(session.reset_at)}`}
+          onClick={() => useAppStore.getState().openModal('settings', 'usage')}
+        />
+      )}
+      <span className="x-sp" />
+      <ShareButton />
+      <Suspense fallback={null}><ChatHeads /></Suspense>
+      {mode === 'orch' && <HostsStatus />}
       {mode === 'editor' && activePath && (
         <>
-          {cursor && <span className="statusbar__item">Lín. {cursor.line}, col. {cursor.col}{cursor.selected ? ` (${cursor.selected} sel.)` : ''}</span>}
-          <span className="statusbar__item">UTF-8</span>
-          <span className="statusbar__item statusbar__item--strong">{languageLabel(activePath)}</span>
+          {cursor && <span>Lín. {cursor.line}, col. {cursor.col}{cursor.selected ? ` (${cursor.selected} sel.)` : ''}</span>}
+          <span>{languageLabel(activePath)}</span>
         </>
       )}
-      {!preview && engine === 'claude' && <ClaudeUsage />}
-      {preview && <PreviewStatusHosts />}
-      {!preview && engine !== 'claude' && session && !session.unlimited && (
-        <button
-          className="statusbar__item"
-          onClick={() => useAppStore.getState().openModal('settings', 'usage')}
-          title={`Sesión ${Math.round(session.percent || 0)}% · ${resetLabel(session.reset_at)}`}
-        >
-          <span className="statusbar__meter" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, session.percent || 0))}%` }} /></span>
-          {Math.round(session.percent || 0)} % usado
-        </button>
-      )}
-      <span className={`statusbar__item statusbar__conn is-${connectionStatus}`}>
-        <span className="dot" />
-        {preview && `${previewHostName()} · `}
+      <span title={connectionStatus === 'connected' && latency > 0 ? `${latency} ms` : undefined}>
+        <span style={{ color: CONN_TONE[connectionStatus] || 'var(--ink-muted)' }} aria-hidden="true">●</span>
         {CONN[connectionStatus] || connectionStatus}
-        {!preview && connectionStatus === 'connected' && latency > 0 ? ` · ${latency} ms` : ''}
       </span>
     </footer>
   );

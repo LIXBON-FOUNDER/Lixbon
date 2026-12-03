@@ -6,12 +6,18 @@ import { useChatStore, useSessionsStore } from '../store/chatStore';
 import { ChatMessage, CompactLive, WaitingLive } from './ChatMessage';
 import { ToolGroup } from './ToolGroup';
 import { ChatInputBar } from './ChatInputBar';
+import { EmptyState, BrokenChatIllustration } from '../components/EmptyState';
 import { ApprovalCard } from './ApprovalCard';
 import { QuestionCard } from './QuestionCard';
 import { ClaudeDock } from './ClaudeDock';
 import { engineOf } from '../lib/engines';
 import { MascotaAgente, PistaAgente } from './MascotaAgente';
 import { ObraAgente, useModoObra } from './ObraAgente';
+import { useAppStore } from '../store/appStore';
+
+const SUGGESTIONS = ['Explícame cómo está organizado el proyecto', 'Busca y arregla un error', 'Escribe tests para el archivo abierto'];
+
+const baseName = (p) => (p ? p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() : '');
 
 /** Agrupa las filas de herramienta CONSECUTIVAS en un ToolGroup plegable;
     el resto se renderiza como mensajes normales. */
@@ -49,12 +55,13 @@ const jumpTo = (el, top) => {
 };
 
 export function ChatPanel({ wide = false }) {
-  const { messages, streaming, engine } = useChatStore();
+  const { messages, streaming, engine, loadError } = useChatStore();
   const info = engineOf(engine);
   const EngineMark = info.Mark;
   const compacting = useChatStore((s) => s.ccCompacting);
   const background = useChatStore((s) => s.ccBackground);
   const activeKey = useSessionsStore((s) => s.activeKey);
+  const workspace = baseName(useAppStore((s) => s.workspaceRoot));
   const modoObra = useModoObra();
   const feedRef = useRef(null);
   const stickToBottom = useRef(true);
@@ -84,12 +91,26 @@ export function ChatPanel({ wide = false }) {
 
   return (
     <div className={`chatpanel ${wide ? 'chatpanel--wide' : ''}`}>
-      <div className="chatpanel__feed" ref={feedRef} onScroll={onScroll}>
-        {messages.length === 0 ? (
-          <div className="chatpanel__empty">
-            <EngineMark size={28} />
-            <p>{info.emptyTitle}</p>
-            <p className="chatpanel__empty-hint">{info.emptyHint}</p>
+      <div className="x-thread chatpanel__feed" ref={feedRef} onScroll={onScroll}>
+        {messages.length === 0 && loadError ? (
+          <EmptyState
+            illustration={<BrokenChatIllustration />}
+            title="No se pudo cargar la conversación"
+            text={loadError.message}
+            action={{ label: 'Reintentar', onClick: () => useChatStore.getState().loadConversation(loadError.id) }}
+          />
+        ) : messages.length === 0 && !wide ? (
+          // En el panel lateral no cabe la portada: solo unas sugerencias de una línea.
+          <div className="x-empty-side" aria-label="Sugerencias">
+            {SUGGESTIONS.map((text) => (
+              <button key={text} type="button" className="x-sugg" onClick={() => window.dispatchEvent(new CustomEvent('lixbon:restore-drafts', { detail: { drafts: [{ text }] } }))}>{text}</button>
+            ))}
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="x-empty">
+            <EngineMark size={28} className="x-empty-mark" />
+            <h2 className="x-empty-t">{workspace ? `¿Qué hacemos en ${workspace}?` : info.emptyTitle}</h2>
+            <p className="x-empty-hint">{info.emptyHint}</p>
           </div>
         ) : (
           renderMessages(messages, streaming)

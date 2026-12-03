@@ -1,3 +1,7 @@
+import { adeQuery as adeCoreQuery, adeCall } from './adeMock';
+
+// Estado del enlace de «Compartir» simulado.
+const mockShare = { active: false, url: null, front: null, back: null, cloudflared: null };
 // tauriMock.js — solo en `npm run dev` fuera de Tauri: simula la API nativa
 // con un proyecto de ejemplo en memoria para poder diseñar y revisar la
 // interfaz en un navegador sin compilar el backend de Rust.
@@ -49,8 +53,61 @@ const FILES = {
 };
 
 const files = new Map(Object.entries(FILES).map(([rel, content]) => [`${ROOT}/${rel}`, { content, mtime: Date.now() }]));
+// Carpetas de los proyectos del ADE (adeMock): la principal de Lixbon y el worktree del intento C.
+const PROJECT_FILES = [
+  'src/auth/token.ts', 'src/auth/session.ts', 'src/auth/refresh.ts', 'src/runtime/attempt.ts', 'src/runtime/events.ts',
+  'src/runtime/session.ts', 'src/runtime/worktree.ts', 'src/core/store.ts', 'apps/cli/main.go', 'tests/attempt.test.ts', 'package.json',
+];
+for (const root of ['C:/lx/lixbon', 'C:/lx/worktrees/t-rt-3']) {
+  for (const rel of PROJECT_FILES) files.set(`${root}/${rel}`, { content: '', mtime: Date.now() });
+}
+files.set('C:/lx/worktrees/t-rt-3/src/core/location.ts', { content: '', mtime: Date.now() });
 const callbacks = new Map();
 let nextId = 1;
+
+// Eventos: `listen` guarda el callback de cada evento y `mockEmit` lo llama, como el host de Tauri.
+const eventHandlers = new Map(); // evento → Set de ids de callback
+function mockListen(event, handler) {
+  if (!eventHandlers.has(event)) eventHandlers.set(event, new Set());
+  eventHandlers.get(event).add(handler);
+}
+function mockUnlisten(id) { for (const set of eventHandlers.values()) set.delete(id); }
+function mockEmit(event, payload) {
+  for (const id of eventHandlers.get(event) ?? []) callbacks.get(id)?.({ event, payload, id });
+}
+
+// Terminal de prueba: un PowerShell de juguete que hace eco y responde a unas pocas órdenes.
+const PROMPT = '\x1b[38;5;245mPS\x1b[0m C:\\demo\\orbita-web> ';
+const terms = new Map(); // id → línea en curso
+function mockTermOpen(id) {
+  terms.set(id, '');
+  setTimeout(() => mockEmit(`term:out:${id}`, `Windows PowerShell (simulada en el navegador)\r\n\r\n${PROMPT}`), 120);
+  return id;
+}
+function mockRun(line) {
+  const cmd = line.trim();
+  if (!cmd) return '';
+  if (cmd === 'cls' || cmd === 'clear') return '\x1b[2J\x1b[H';
+  if (/^(ls|dir)$/.test(cmd)) return `${[...new Set([...files.keys()].filter((p) => p.startsWith(ROOT)).map((p) => p.slice(ROOT.length + 1).split('/')[0]))].join('  ')}\r\n`;
+  if (cmd === 'pwd') return 'C:\\demo\\orbita-web\r\n';
+  if (/^git status/.test(cmd)) return 'En la rama feat/session-api\r\nCambios sin preparar: 3 archivos\r\n';
+  if (/^echo /.test(cmd)) return `${cmd.slice(5)}\r\n`;
+  return `\x1b[31m${cmd.split(' ')[0]}: no se encuentra en la terminal de prueba.\x1b[0m\r\n`;
+}
+function mockTermWrite(id, data) {
+  if (!terms.has(id)) return null;
+  let line = terms.get(id);
+  let out = '';
+  for (const ch of String(data)) {
+    if (ch === '\r') { out += `\r\n${mockRun(line)}${PROMPT}`; line = ''; }
+    else if (ch === '\x7f' || ch === '\b') { if (line) { line = line.slice(0, -1); out += '\b \b'; } }
+    else if (ch === '\x03') { out += `^C\r\n${PROMPT}`; line = ''; }
+    else if (ch >= ' ') { line += ch; out += ch; }
+  }
+  terms.set(id, line);
+  if (out) setTimeout(() => mockEmit(`term:out:${id}`, out), 0);
+  return null;
+}
 const store = new Map([
   ['apiKey', 'lixbon_sk_demo'],
   ['serverUrl', 'https://lixbon.com'],
@@ -92,6 +149,34 @@ function git(args) {
   if (cmd === 'remote' && args[1] === 'get-url') return out('https://github.com/orbita/orbita-web.git\n');
   if (cmd === 'remote') return out('origin\n');
   if (cmd === 'rev-list') return out('0\t2\n');
+  // Árbol de commits (modo Git › Historial) y ramas con su seguimiento (modo Git › Ramas).
+  if (cmd === 'log' && args.includes('--all')) {
+    const US = '\u001f';
+    return out([
+      ['a3f9c21aa', '7be0d14bb', 'agente', '2026-11-28T10:12:00-05:00', 'refactor(auth): extrae session.ts', 'HEAD -> feat/session-api'],
+      ['7be0d14bb', '5c41e02dd', 'Johnny', '2026-11-27T18:40:00-05:00', 'test(auth): cubre el refresco de token', 'origin/feat/session-api'],
+      ['f0e9a1b22', '9d2c7e4aa', 'Ana', '2026-11-27T12:05:00-05:00', 'fix(auth): reintenta el refresco una vez', 'fix/token-refresh'],
+      ['5c41e02dd', '9d2c7e4aa', 'Johnny', '2026-11-26T16:20:00-05:00', 'feat(auth): sesión por tokens', ''],
+      ['9d2c7e4aa', '3b8f6a1cc 1a7d9e3ff', 'Johnny', '2026-11-24T09:00:00-05:00', "Merge branch 'release/1.4'", 'origin/main, main, tag: v1.4.0'],
+      ['1a7d9e3ff', '6e2b4c8dd', 'Ana', '2026-11-22T15:30:00-05:00', 'chore(release): 1.4.0', 'release/1.4'],
+      ['3b8f6a1cc', '6e2b4c8dd', 'Ana', '2026-11-21T11:10:00-05:00', 'fix: cabeceras CORS en producción', ''],
+      ['6e2b4c8dd', '0c3a5f7ee', 'Johnny', '2026-11-18T17:45:00-05:00', 'feat(pedidos): paginación', ''],
+      ['0c3a5f7ee', '', 'Johnny', '2026-11-10T08:00:00-05:00', 'chore: arranca orbita-web', 'tag: v1.0.0'],
+    ].map((r) => r.join(US)).join('\n'));
+  }
+  if (cmd === 'for-each-ref') {
+    const U = '\u001f';
+    return out([
+      ['refs/heads/feat/session-api', 'feat/session-api', '*', 'origin/feat/session-api', '[ahead 1]', '2026-11-28T10:12:00-05:00', 'refactor(auth): extrae session.ts', 'a3f9c21'],
+      ['refs/heads/fix/token-refresh', 'fix/token-refresh', ' ', '', '', '2026-11-27T12:05:00-05:00', 'fix(auth): reintenta el refresco una vez', 'f0e9a1b'],
+      ['refs/heads/main', 'main', ' ', 'origin/main', '[behind 2]', '2026-11-24T09:00:00-05:00', "Merge branch 'release/1.4'", '9d2c7e4'],
+      ['refs/heads/release/1.4', 'release/1.4', ' ', 'origin/release/1.4', '[gone]', '2026-11-22T15:30:00-05:00', 'chore(release): 1.4.0', '1a7d9e3'],
+      ['refs/remotes/origin/HEAD', 'origin/HEAD', ' ', '', '', '2026-11-24T09:00:00-05:00', '', '9d2c7e4'],
+      ['refs/remotes/origin/feat/session-api', 'origin/feat/session-api', ' ', '', '', '2026-11-27T18:40:00-05:00', 'test(auth): cubre el refresco de token', '7be0d14'],
+      ['refs/remotes/origin/main', 'origin/main', ' ', '', '', '2026-11-24T09:00:00-05:00', "Merge branch 'release/1.4'", '9d2c7e4'],
+      ['refs/remotes/origin/feat/pagos', 'origin/feat/pagos', ' ', '', '', '2026-11-20T10:00:00-05:00', 'feat(pagos): checkout con Stripe', '44be1d0'],
+    ].map((r) => r.join(U)).join('\n'));
+  }
   if (cmd === 'log') {
     const US = '\u001f';
     return out([
@@ -104,7 +189,7 @@ function git(args) {
     return out(args.includes('--cached') ? '28\t15\tsrc/lib/auth.ts\n' : '12\t5\tsrc/hooks/useSession.ts\n7\t3\tsrc/components/agent/AgentPanel.tsx\n');
   }
   if (cmd === 'diff' || cmd === 'show') {
-    return out('diff --git a/src/lib/auth.ts b/src/lib/auth.ts\n--- a/src/lib/auth.ts\n+++ b/src/lib/auth.ts\n@@ -1,6 +1,7 @@\n-import { legacy } from "./legacy-session";\n+import { session } from "./session";\n export async function signIn(creds) {\n-  const s = await legacy.open(creds);\n+  const token = await session.create(creds);\n+  session.persist(token);\n');
+    return out('diff --git a/src/lib/auth.ts b/src/lib/auth.ts\n--- a/src/lib/auth.ts\n+++ b/src/lib/auth.ts\n@@ -1,3 +1,4 @@\n-import { legacy } from "./legacy-session";\n+import { session } from "./session";\n export async function signIn(creds) {\n-  const s = await legacy.open(creds);\n+  const token = await session.create(creds);\n+  session.persist(token);\n');
   }
   return out('');
 }
@@ -191,7 +276,8 @@ function ghMock(command) {
     return ok([[{ id: 1, path: 'src/lib/auth.ts', line: 21, body: '¿Qué pasa si el refresco falla sin red? Deberíamos reintentar con backoff.', user: { login: 'ana' }, diff_hunk: '@@ -18,9 +18,12 @@\n   const token = await session.create(creds)\n+  session.scheduleRefresh(token)', html_url: 'https://github.com' }]]);
   }
   if (command.includes('pr view')) {
-    const n = Number(command.match(/pr view (\d+)/)[1]);
+    // Sin número es el PR de la rama actual (feat/session-api → #128).
+    const n = Number(command.match(/pr view (\d+)/)?.[1] || 128);
     const base = PRS.find((p) => p.number === n) || PRS[0];
     return ok({
       ...base, body: PR_BODY, createdAt: iso(300),
@@ -223,52 +309,12 @@ function ghMock(command) {
   return ok('');
 }
 
-// ADE (orch_query): el navegador usa por defecto el modelo Task/Attempt actual.
-// `?coremodel=legacy` conserva el escenario anterior al corte; `?empty` conserva
-// el arranque sin selección. Estos escenarios solo existen en el adaptador DEV.
-const ADE_T0 = 1792000000000;
-const adeBrief = (task, n, status, over = {}) => ({
-  created_at: ADE_T0 + n * 60000, ended_at: ['done', 'failed', 'stopped', 'exited'].includes(status) ? ADE_T0 + n * 60000 + 45000 : null,
-  external: false, id: `${task}-a${n}`, model: n === 3 ? 'gpt-6.1-sol' : null, n, provider: n === 3 ? 'codex' : 'claude',
-  role: null, started_at: ADE_T0 + n * 60000 + 2000, status, ...over,
-});
-const ADE_ATTEMPTS = {
-  'demo-t0': [],
-  'demo-t1': [adeBrief('demo-t1', 1, 'done')],
-  'demo-t3': [adeBrief('demo-t3', 1, 'failed'), adeBrief('demo-t3', 2, 'stopped'), adeBrief('demo-t3', 3, 'running')],
-};
-const ADE_ZERO = { question: 0, approval: 0, review_ready: 0, conflict: 0, failed: 0, environment_blocked: 0, risk: 0 };
-const adeF2Task = (id, title, status, created) => ({
-  id, run_id: 'demo-r1', parent_id: null, root_id: id, status, title, provider: 'claude', model: null,
-  branch: null, worktree: null, external: false, created_at: created, updated_at: created,
-});
-const ADE_TASKS = [adeF2Task('demo-t0', 'Sin intentos', 'starting', ADE_T0 + 3), adeF2Task('demo-t1', 'Un intento', 'done', ADE_T0 + 2), adeF2Task('demo-t3', 'Tres intentos', 'running', ADE_T0 + 1)];
-
-/** Arranque único del navegador: abre un intento que ya existe en el adaptador.
- * No sustituye una selección guardada ni afecta a la webview nativa.
- */
-export function initializeBrowserWorkbench(workbench) {
-  if (qs.get('coremodel') === 'legacy' || qs.has('empty') || qs.has('obra')) return;
-  const key = 'lixbon_browser_attempt_bootstrap_v1';
-  try { if (localStorage.getItem(key) === '1') return; } catch { /* almacenamiento no disponible */ }
-  const state = workbench.getState();
-  if (!state.adeSelection?.projectId) {
-    const task = ADE_TASKS.find((item) => ADE_ATTEMPTS[item.id]?.some((attempt) => attempt.status === 'running'));
-    const attempt = task && ADE_ATTEMPTS[task.id].findLast((item) => item.status === 'running');
-    if (attempt) state.setAdeSelection({ projectId: 'demo-p1', taskId: task.id, attemptId: attempt.id });
-  }
-  try { localStorage.setItem(key, '1'); } catch { /* la selección sigue disponible en memoria */ }
-}
-
+// ADE (orch_query): Core simulado en el navegador (dev/adeMock.js). Aquí quedan solo las lecturas
+// de proveedores, contexto y uso.
 function adeQuery(query, args) {
-  const vNext = qs.get('coremodel') !== 'legacy';
-  const inactive = () => { throw new Error('core_model_inactive: el Core aún sirve el modelo legacy; usa tasks_by_project y task_detail'); };
+  const simulated = adeCoreQuery(query, args);
+  if (simulated !== undefined) return simulated;
   switch (query) {
-    case 'task_detail': {
-      const task = ADE_TASKS.find((item) => item.id === args.task_id);
-      if (!task || args.project_id !== 'demo-p1') throw new Error('tasks_not_found');
-      return { v: 1, task: { ...task, project_id: 'demo-p1', child_ids: [], phase: null, messages: [], cwd: null, merged: false, review: null, integration: null, failure_reason: null } };
-    }
     // LXO-135: qué ofrece cada proveedor. `?caps=bloqueado` simula un entorno bloqueado y `?caps=sondeando` el primer sondeo del Core.
     case 'provider_capabilities': {
       const ALL = ['start', 'events', 'answer', 'interrupt', 'steer', 'resume'];
@@ -278,6 +324,7 @@ function adeQuery(query, args) {
       const providers = [
         { id: 'claude', cli_version: '2.1.296', environment: { state: 'ready' }, matrix: { version: 1, capabilities: caps({ steer: { state: 'unsupported' } }) } },
         { id: 'codex', cli_version: '0.164.0', environment: { state: 'ready' }, transport: 'app_server', matrix: { version: 1, capabilities: caps() } },
+        { id: 'lixbon', cli_version: '2.0.0', environment: { state: 'ready' }, matrix: { version: 1, capabilities: caps() } },
       ];
       if (mode === 'bloqueado') {
         const blockedState = { state: 'environment_blocked', block: 'windows_sandbox_setup' };
@@ -292,7 +339,7 @@ function adeQuery(query, args) {
     // otro texto devuelve un paquete de ejemplo. La verificación real (identidad y secretos) es del Core.
     case 'context_package_preview': {
       try { JSON.parse(args.package); } catch { return { v: 1, status: 'invalid', error: { code: 'invalid_json', message: 'invalid_json: no es JSON' }, serialized_bytes: String(args.package ?? '').length }; }
-      return { v: 1, status: 'valid', package_id: `sha256:${'ab'.repeat(32)}`, verification: { identity: 'verified', secrets: 'none_found', attachments: 'not_checked' }, package: { schema_version: 1, package_id: `sha256:${'ab'.repeat(32)}`, created_at_ms: ADE_T0, source: { project_id: 'demo', task_id: 'demo-t3', attempt_id: 'demo-t3-a1', provider: 'claude', host: 'fp:00000000' }, objective: 'Paquete de ejemplo (simulado).', decisions: [], constraints: [], revision: null, revision_absent_reason: 'ejemplo del navegador', redactions: 0 }, summary: { serialized_bytes: 400, completeness: 'partial', notes: ['revision_absent'], counts: { decisions: 0, constraints: 0, files: 0, untracked: 0, artifacts: 0, attachments: 0, attachments_omitted: 0, attachments_not_scanned: 0, attachments_bytes: 0, redactions: 0, truncated_fields: 0 } } };
+      return { v: 1, status: 'valid', package_id: `sha256:${'ab'.repeat(32)}`, verification: { identity: 'verified', secrets: 'none_found', attachments: 'not_checked' }, package: { schema_version: 1, package_id: `sha256:${'ab'.repeat(32)}`, created_at_ms: Date.now(), source: { project_id: 'demo', task_id: 'demo-t3', attempt_id: 'demo-t3-a1', provider: 'claude', host: 'fp:00000000' }, objective: 'Paquete de ejemplo (simulado).', decisions: [], constraints: [], revision: null, revision_absent_reason: 'ejemplo del navegador', redactions: 0 }, summary: { serialized_bytes: 400, completeness: 'partial', notes: ['revision_absent'], counts: { decisions: 0, constraints: 0, files: 0, untracked: 0, artifacts: 0, attachments: 0, attachments_omitted: 0, attachments_not_scanned: 0, attachments_bytes: 0, redactions: 0, truncated_fields: 0 } } };
     }
     // LXO-206 (SIMULADO): informe de ejemplo. `?usage=sondeando` simula el primer sondeo del Core.
     case 'usage_report': {
@@ -304,31 +351,6 @@ function adeQuery(query, args) {
         { provider: 'codex', status: 'fresh', support: F('available'), age_ms: 0, snapshot: { provider: 'codex', observed_at_ms: now, provenance: 'provider_query', account: 'e7cbf1f7', plan: 'plus', windows: [{ id: 'primary', minutes: 300, used_percent: 42, resets_at: Math.floor(now / 1000) + 3600 }, { id: 'secondary', minutes: 10080, used_percent: 8.5, resets_at: Math.floor(now / 1000) + 86400 * 4 }] } },
       ] } };
     }
-    case 'core_model':
-      return vNext
-        ? { compat: ['legacy_task_v1'], core_model: 'task_attempt_v1', queries: ['task_list_v2', 'task_detail_v2', 'attempts_by_task', 'attempt_detail', 'attempt_detail_v2'] }
-        : { compat: [], core_model: 'legacy', queries: [] };
-    case 'projects_overview':
-      return { v: 1, filters: { archived: args.archived, machine: null }, total: 1, projects: [{ id: 'demo-p1', name: 'Demo', state: 'active', status: 'active', locations: [], counts: { tasks: 3, active: 2, failed: 0, attention: { total: 0, by_category: ADE_ZERO } } }], unassigned: { tasks: 0, active: 0, failed: 0, attention: { total: 0, by_category: ADE_ZERO } } };
-    case 'tasks_by_project':
-      return { v: 1, project_id: args.project_id, filters: { status: args.status }, limit: args.limit, tasks: ADE_TASKS, has_more: false, next_cursor: null };
-    case 'task_list_v2':
-      if (!vNext) return inactive();
-      return { v: 2, core_model: 'task_attempt_v1', project_id: args.project_id, next_cursor: null, items: ADE_TASKS.map((t) => {
-        const attempts = ADE_ATTEMPTS[t.id];
-        return { attempt_count: attempts.length, created_at: t.created_at, current_attempt: attempts.at(-1) ?? null, depth: 0, id: t.id, intent: 'open', origin: 'core', parent_task_id: null, project_id: args.project_id, run_id: 'demo-r1', state: attempts.length ? 'in_progress' : 'open', title: t.title, updated_at: t.updated_at };
-      }) };
-    case 'attempts_by_task':
-      if (!vNext) return inactive();
-      return { v: 1, core_model: 'task_attempt_v1', task_id: args.task_id, items: ADE_ATTEMPTS[args.task_id] ?? [] };
-    case 'attempt_detail':
-    case 'attempt_detail_v2': {
-      if (!vNext) return inactive();
-      const task = args.attempt_id.replace(/-a\d+$/, '');
-      const brief = (ADE_ATTEMPTS[task] ?? []).find((a) => a.id === args.attempt_id);
-      if (!brief) throw new Error(`model_not_found: no existe el Attempt ${args.attempt_id}`);
-      return { v: query === 'attempt_detail_v2' ? 2 : 1, core_model: 'task_attempt_v1', attempt: { ...brief, task_id: task, effort: null, profile: null, failure_reason: brief.status === 'failed' ? 'exit_code' : null, summary: '', integrated: false, provider_session: null, worktree: null, artifacts: [], review: null } };
-    }
     default:
       throw new Error(`Comando desconocido: ${query}`);
   }
@@ -336,19 +358,34 @@ function adeQuery(query, args) {
 
 const handlers = {
   orch_query: ({ query, args }) => adeQuery(query, args ?? {}),
+  // Las órdenes tardan como en un Core real, para ver los estados de carga.
+  // Compartir la app en desarrollo (share.rs): el frontend en 5173 y el backend en 8000.
+  share_probe: ({ ports }) => ports.map((p) => [p, p === 5173 || p === 8000]),
+  share_status: () => ({ ...mockShare }),
+  share_install_cloudflared: async () => { await new Promise((r) => setTimeout(r, 900)); mockShare.cloudflared = 'C:/Users/dev/AppData/Roaming/lixbon/bin/cloudflared.exe'; return mockShare.cloudflared; },
+  share_start: async ({ front, back }) => { await new Promise((r) => setTimeout(r, 1400)); Object.assign(mockShare, { active: true, front, back, url: 'https://quiet-lake-orbit.trycloudflare.com/?lx_key=3f9a21c07be4d58e16aa' }); return { ...mockShare }; },
+  share_stop: () => { Object.assign(mockShare, { active: false, url: null, front: null, back: null }); },
+  // La revisión del diff de una tarea («Ver cambios» del intento), con las formas del host.
+  orch_task_diff: async (args) => (await import('../orch/review/mockTaskReview.js')).mockTaskDiff(args),
+  orch_review_task: async (args) => (await import('../orch/review/mockTaskReview.js')).mockReviewTask(args),
+  orch_call: async ({ cmd, args }) => {
+    if (!/pending_requests|context_package_get/.test(cmd)) await new Promise((r) => setTimeout(r, 600));
+    return adeCall(cmd, args ?? {}) ?? null;
+  },
   'plugin:store|load': () => 1,
   'plugin:store|get': ({ key }) => [store.get(key) ?? null, store.has(key)],
   'plugin:store|set': ({ key, value }) => { store.set(key, value); },
   'plugin:store|delete': ({ key }) => store.delete(key),
   'plugin:store|save': () => null,
   'plugin:store|has': ({ key }) => store.has(key),
-  'plugin:event|listen': ({ handler }) => handler,
-  'plugin:event|unlisten': () => null,
+  'plugin:event|listen': ({ event, handler }) => { mockListen(event, handler); return handler; },
+  'plugin:event|unlisten': ({ eventId }) => { mockUnlisten(eventId); return null; },
   'plugin:window|is_maximized': () => false,
   'plugin:dialog|open': () => ROOT,
   // ?obra simula un run del orquestador (tres agentes hijos) para ver la escena
   // de Gael y Leya con los robots obreros; recarga la página para repetirlo.
   orch_snapshot: () => orchSimulado(),
+  orch_agents: () => [{ id: 'claude', label: 'Claude Code', detected: true, installed: true, outdated: false }, { id: 'codex', label: 'Codex', detected: true, installed: true, outdated: false }],
   mascota_flotante: ({ datos }) => { console.info('[tauriMock] aviso flotante', datos); },
   mascota_flotante_cerrar: () => null,
   // mascota.html en el navegador: ?latigo muestra el segundo aviso.
@@ -405,8 +442,8 @@ const handlers = {
   visual_base: () => 'about:blank#',
   visual_snippet: ({ content, ext }) => URL.createObjectURL(new Blob([content], { type: ext === 'svg' ? 'image/svg+xml' : 'text/html' })),
   git_run: ({ args }) => git(args),
-  term_open: () => `t${nextId++}`,
-  term_write: () => null,
+  term_open: ({ id }) => mockTermOpen(id || `t${nextId++}`),
+  term_write: ({ id, data }) => mockTermWrite(id, data),
   term_resize: () => null,
   term_close: () => null,
   gh_exec: ({ args }) => ghMock(`gh ${args.join(' ')}`),
@@ -440,6 +477,13 @@ if (location.search.includes('onboarding')) localStorage.removeItem('lixbon_work
 else localStorage.setItem('lixbon_workspace_root', ROOT);
 
 const day = (i) => new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+const MODELS = [
+  { id: 'lixbon-coder', capabilities: ['completion', 'tools', 'thinking'], num_ctx: 262144, reasoning: 'levels' },
+  { id: 'qwen3-coder', capabilities: ['completion', 'tools'], num_ctx: 262144 },
+  { id: 'gpt-oss 120B', capabilities: ['completion', 'thinking'], num_ctx: 131072, reasoning: 'toggle' },
+  { id: 'gemma4', capabilities: ['completion', 'tools', 'vision'], num_ctx: 131072 },
+  { id: 'nomic-embed', capabilities: ['embedding'] },
+];
 const keys = [
   { id: 1, name: 'lixbon desktop', masked_key: 'lixbon_sk_…a91f', created_at: day(40), last_accessed: new Date(Date.now() - 600000).toISOString(), is_active: true },
   { id: 2, name: 'CI', masked_key: 'lixbon_sk_…07bc', created_at: day(12), last_accessed: null, is_active: true },
@@ -449,7 +493,7 @@ const GATEWAY = {
     plan: { name: 'Pro' },
     buckets: {
       session: { percent: 42, messages: 38, reset_at: new Date(Date.now() + 2.4 * 3600000).toISOString() },
-      week: { percent: 67, messages: 412, reset_at: new Date(Date.now() + 3 * 86400000).toISOString() },
+      week: { percent: location.search.includes('uso=alto') ? 82 : 67, messages: 412, reset_at: new Date(Date.now() + 3 * 86400000).toISOString() },
     },
     daily: Array.from({ length: 30 }, (_, i) => [
       { usage_date: day(i), model: 'lixbon-coder', total_tokens: Math.round(40000 + Math.abs(Math.sin(i)) * 180000) },
@@ -458,7 +502,8 @@ const GATEWAY = {
   }),
   'GET /api/keys': () => ({ keys }),
   'GET /health': () => ({ status: 'ok' }),
-  'GET /v1/models': () => ({ data: [{ id: 'lixbon-1', name: 'lixbon-1', capabilities: [] }] }),
+  // Los modelos del tablero «IDE · Modelo y razonamiento», con lo que sabe hacer cada uno.
+  'GET /v1/models': () => ({ data: MODELS }),
   'GET /api/conversations': () => ({
     conversations: [
       { id: 11, title: 'Refactor auth', updated_at: new Date(Date.now() - 20 * 60000).toISOString() },
@@ -469,13 +514,8 @@ const GATEWAY = {
     ],
   }),
   'GET /api/model-roles': () => ({
-    roles: { chat: { model: 'lixbon-coder' }, fim: { model: 'lixbon-fast' }, vision: { model: 'lixbon-vision' }, embed: { model: 'nomic-embed' } },
-    models: [
-      { id: 'lixbon-coder', capabilities: ['completion', 'tools'] },
-      { id: 'lixbon-fast', capabilities: ['completion'] },
-      { id: 'lixbon-vision', capabilities: ['completion', 'vision'] },
-      { id: 'nomic-embed', capabilities: ['embedding'] },
-    ],
+    roles: { chat: { model: 'lixbon-coder' }, fim: { model: 'qwen3-coder' }, vision: { model: 'gemma4' }, embed: { model: 'nomic-embed' } },
+    models: MODELS,
   }),
   'POST /api/keys': (body) => {
     keys.unshift({ id: nextId++, name: body.name, masked_key: 'lixbon_sk_…new0', created_at: new Date().toISOString(), last_accessed: null, is_active: true });
@@ -580,15 +620,28 @@ function mockCompletion(body) {
     { tool: 'search', args: { query: 'useAgent' } },
     { tool: 'read_file', args: { path: 'src/hooks/useAgent.ts' } },
   ];
-  const texto = fase && !frag
-    ? (hechos < PASOS.length ? JSON.stringify(PASOS[hechos]) : `Fase ${fase[1]} terminada: revisé la estructura y el hook del agente.`)
-    : text;
+  // «… tipos …»: el hilo del tablero «IDE · Modo Agente». Lee tres archivos, edita el panel
+  // y pide permiso para ejecutar las pruebas.
+  const tipos = /tipos/i.test(String(pedido)) && !frag;
+  const PASOS_TIPOS = [
+    { tool: 'read_file', args: { path: 'src/components/agent/AgentPanel.tsx' } },
+    { tool: 'read_file', args: { path: 'src/hooks/useAgent.ts' } },
+    { tool: 'read_file', args: { path: 'src/components/agent/Thread.tsx' } },
+    { tool: 'edit_file', args: { path: 'src/components/agent/AgentPanel.tsx', old_text: '  const { messages, status, stream } = useAgent(activeId);', new_text: '  const { messages, status } = useAgent(activeId);\n  const stream = useAgentStream(activeId);' } },
+    { tool: 'run_command', args: { command: 'npm test -- AgentPanel' } },
+  ];
+  const texto = tipos
+    ? (hechos === 0 ? `El hook devuelve \`messages\` y \`status\`; \`stream\` vive en \`useAgentStream\`. Lo separo y añado una prueba.\n${JSON.stringify(PASOS_TIPOS[0])}`
+      : hechos < PASOS_TIPOS.length ? JSON.stringify(PASOS_TIPOS[hechos]) : 'Listo: `AgentPanel` ya no lee `stream` de `useAgent` y las pruebas pasan.')
+    : fase && !frag
+      ? (hechos < PASOS.length ? JSON.stringify(PASOS[hechos]) : `Fase ${fase[1]} terminada: revisé la estructura y el hook del agente.`)
+      : text;
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(ctrl) {
       for (const part of texto.match(/[\s\S]{1,12}/g)) {
         ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`));
-        await new Promise((r) => setTimeout(r, last.includes('lento') ? 700 : fase ? 400 : 30));
+        await new Promise((r) => setTimeout(r, last.includes('lento') ? 700 : fase || tipos ? 120 : 30));
       }
       ctrl.enqueue(enc.encode('data: [DONE]\n\n'));
       ctrl.close();

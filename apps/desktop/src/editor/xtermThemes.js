@@ -6,7 +6,7 @@ export const XTERM_THEMES = {
     foreground: '#DCDCD6',
     cursor: '#C6D66E',
     cursorAccent: '#111111',
-    selectionBackground: 'rgba(198, 214, 110, 0.25)',
+    selectionBackground: 'rgba(255, 255, 255, 0.24)',
     black: '#1c1c1c', brightBlack: '#6b6b66',
     red: '#e5766b', brightRed: '#f09289',
     green: '#9fc46a', brightGreen: '#c6d66e',
@@ -33,4 +33,6 @@ export const XTERM_THEMES = {
   },
 };
 
-export const currentXtermTheme = () => XTERM_THEMES[themeMode()];
+// El fondo es transparente: la terminal toma el del panel en el que está y no se ve como una
+// caja de otro color dentro de él (la terminal usa allowTransparency).
+export const currentXtermTheme = () => ({ ...XTERM_THEMES[themeMode()], background: 'rgba(0, 0, 0, 0)' });

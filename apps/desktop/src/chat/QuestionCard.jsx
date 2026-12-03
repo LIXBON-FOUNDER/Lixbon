@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useChatStore } from '../store/chatStore';
 import { IconCheck, IconChevronLeft, IconChevronRight } from '../components/Icons';
+import { StatusLabel } from '../components/StatusIcon';
 
 const OTHER = '__other__';
 
@@ -70,13 +71,13 @@ function Questions({ questions }) {
   };
 
   return (
-    <div className={`askq${isClaude ? ' askq--claude' : ''}`} ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div className="x-need x-need--dock askq" ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} role="dialog" aria-label={isClaude ? 'Claude te pregunta' : 'El agente te pregunta'}>
       <div className="askq__head">
-        <span className="askq__eyebrow">{isClaude ? 'Claude pregunta' : 'El agente pregunta'}</span>
+        <StatusLabel status="question">{isClaude ? 'Claude te pregunta' : 'Te hizo una pregunta'}</StatusLabel>
         {questions.length > 1 && (
-          <div className="askq__tabs">
+          <div className="c-tabs">
             {questions.map((qq, i) => (
-              <button key={i} className={`askq__tab ${i === step ? 'is-active' : ''} ${answered(i) ? 'is-done' : ''}`} onClick={() => setStep(i)}>
+              <button key={i} type="button" className={`c-tab ${i === step ? 'on' : ''}`} onClick={() => setStep(i)}>
                 {answered(i) && <IconCheck size={11} />}
                 {qq.header || `Pregunta ${i + 1}`}
               </button>
@@ -117,19 +118,18 @@ function Questions({ questions }) {
         </div>
       </div>
 
-      <div className="askq__foot">
-        <button className="askq__link" onClick={stop}>Detener</button>
-        <div className="askq__fill" />
-        {questions.length > 1 && (
-          <span className="askq__nav">
-            <button className="ic" disabled={step === 0} onClick={() => setStep(step - 1)} title="Anterior"><IconChevronLeft size={14} /></button>
-            <span className="askq__count">{step + 1}/{questions.length}</span>
-            <button className="ic" disabled={last} onClick={() => setStep(step + 1)} title="Siguiente"><IconChevronRight size={14} /></button>
-          </span>
-        )}
-        <button className="pill-btn pill-btn--primary askq__send" disabled={last ? !allAnswered : !answered(step)} onClick={next}>
+      <div className="x-need-actions">
+        <button type="button" className="x-btn x-pri x-sm" disabled={last ? !allAnswered : !answered(step)} onClick={next}>
           {last ? 'Responder' : 'Siguiente'}
         </button>
+        <button type="button" className="x-btn x-gho x-sm" onClick={stop}>Detener</button>
+        {questions.length > 1 && (
+          <span className="askq__nav">
+            <button type="button" className="x-ib" disabled={step === 0} onClick={() => setStep(step - 1)} title="Anterior" aria-label="Pregunta anterior"><IconChevronLeft size={15} /></button>
+            <span className="askq__count">{step + 1} de {questions.length}</span>
+            <button type="button" className="x-ib" disabled={last} onClick={() => setStep(step + 1)} title="Siguiente" aria-label="Pregunta siguiente"><IconChevronRight size={15} /></button>
+          </span>
+        )}
       </div>
     </div>
   );

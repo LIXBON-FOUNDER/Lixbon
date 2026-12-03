@@ -1,35 +1,33 @@
-import { GlobalSearch } from '../components/GlobalSearch';
-import { useGitStore } from '../store/gitStore';
-// TitleBar.jsx — barra de ventana propia (decorations: false): marca,
-// proyecto, selector de modo, buscador desplegable, paneles, cuenta y los
-// controles de ventana. En modo minimal (sin sesión) solo marca y controles.
+// TitleBar.jsx — barra de ventana propia (decorations: false), opción A del lienzo «Barra superior
+// del IDE · opciones» (2026-11-28): logo · proyecto y rama | modos como iconos, el activo con su
+// nombre | Paneles (un menú con los tres) · equipo · cuenta · controles de ventana. Sin buscador:
+// Ctrl K abre la paleta. En modo minimal (sin sesión) solo el logo y los controles.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/appStore';
 import { useRemoteStore } from '../store/remoteStore';
-import { useShallow } from 'zustand/react/shallow';
+import { useGitStore } from '../store/gitStore';
 import { useWorkbenchStore, selectSidePanels, selectRightDrawer } from '../store/workbenchStore';
 import { useOrchStore } from '../store/orchStore';
 import { usePendingSpawnsStore } from '../orch/spawn/pendingSpawnsStore';
 import { useAttentionTotals } from '../orch/useAttention';
 import { pickDirectory } from '../lib/tauri';
 import { chordForCommand, prettyChord } from '../lib/keymap';
-import { useIsCompact } from '../lib/frameSize';
+import { useIsCompact, useNarrowerThan, INSPECTOR_MIN_WIDTH } from '../lib/frameSize';
 import { LogoMark } from '../components/Logo';
 import { Popover } from '../components/Popover';
 import { TeamButton } from './TeamButton';
 import { AccountMenu } from './AccountMenu';
 import { AppMenu } from './AppMenu';
 import { WindowControls } from './WindowControls';
-import {
-  IconChevronDown, IconFolderOpen, IconTerminal,
-} from '../components/Icons';
+import { IconFolderOpen, IconDevice, IconCheck } from '../components/Icons';
 import {
   IconModeAgent, IconModeEditor, IconModeDesign, IconModeGit, IconModeOrch,
-  IconPanelLeft, IconPanelBottom, IconPanelRight, IconGear, IconFolderBar,
+  IconPanelLeft, IconPanelBottom, IconPanelRight,
 } from '../components/IdeIcons';
 
-// Cinco modos, del mismo ancho y siempre en este orden. El icono y el nombre
-// van juntos: bajo 1400 px solo queda el icono (el nombre sale en el tooltip).
+// Cinco modos, siempre en este orden. Bajo 1100 px solo queda el icono (el nombre sale
+// en el tooltip).
 const MODE_TABS = [
   { id: 'agent', label: 'Agente', Icon: IconModeAgent },
   { id: 'editor', label: 'Editor', Icon: IconModeEditor },
@@ -40,43 +38,84 @@ const MODE_TABS = [
 
 const baseName = (p) => (p ? p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() : '');
 
+// Vistas del modo Git que ofrece el menú del botón: las locales y las de GitHub.
+const GIT_MENU = [
+  { label: 'Local', items: [['diff', 'Cambios'], ['history', 'Historial'], ['branches', 'Ramas']] },
+  { label: 'GitHub', items: [['pr', 'Pull requests'], ['actions', 'Actions']] },
+];
+
+/** Menú del botón Git (clic derecho, o clic estando ya en Git): salta a una de sus vistas. */
+function GitModeMenu({ anchorRef, open, onClose }) {
+  const gitTab = useWorkbenchStore((s) => s.gitTab);
+  const mode = useWorkbenchStore((s) => s.mode);
+  const choose = (id) => {
+    onClose();
+    useWorkbenchStore.getState().setMode('git');
+    useWorkbenchStore.getState().setGitTab(id);
+  };
+  return (
+    <Popover anchorRef={anchorRef} open={open} onClose={onClose} className="menu">
+      {GIT_MENU.map((group, i) => (
+        <div key={group.label} role="group" aria-label={group.label}>
+          {i > 0 && <div className="menu__sep" />}
+          <div className="menu__label">{group.label}</div>
+          {group.items.map(([id, label]) => (
+            <button key={id} type="button" role="menuitem" className={`menu__item ${mode === 'git' && gitTab === id ? 'is-current' : ''}`} onClick={() => choose(id)}>
+              <span className="menu__main">{label}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </Popover>
+  );
+}
+
 function ModeSwitch() {
   const mode = useWorkbenchStore((s) => s.mode);
   const setMode = useWorkbenchStore((s) => s.setMode);
+  const gitRef = useRef(null);
+  const [gitMenu, setGitMenu] = useState(false);
+  const closeGitMenu = useCallback(() => setGitMenu(false), []);
   const orchOn = useOrchStore((s) => !!s.snap?.settings?.enabled);
   const attention = useAttentionTotals();
   useEffect(() => { useOrchStore.getState().init(); }, []);
   useEffect(() => { if (orchOn) usePendingSpawnsStore.getState().start(); }, [orchOn]);
-  // El orquestador es experimental: su pestaña solo aparece si está activado.
+  // El ADE es experimental: su modo solo aparece si está activado.
   const tabs = orchOn || mode === 'orch' ? MODE_TABS : MODE_TABS.filter((t) => t.id !== 'orch');
-  const idx = Math.max(0, tabs.findIndex((t) => t.id === mode));
   return (
-    <nav className="modeswitch" aria-label="Modos" style={{ '--idx': idx }}>
-      <span className="modeswitch__thumb" />
+    <nav className="x-modes" aria-label="Modos">
       {tabs.map(({ id, label, Icon }) => {
         const chord = prettyChord(chordForCommand(`mode.${id}`));
+        const waiting = id === 'orch' && attention.total > 0;
+        const isGit = id === 'git';
         return (
           <button
             key={id}
-            className={`modeswitch__tab ${mode === id ? 'is-active' : ''} ${id === 'orch' && attention.total > 0 ? 'has-alert' : ''}`}
-            onClick={() => setMode(id)}
-            aria-label={label}
+            ref={isGit ? gitRef : undefined}
+            type="button"
+            className={mode === id ? 'on' : ''}
+            onClick={() => (isGit && mode === 'git' ? setGitMenu((v) => !v) : setMode(id))}
+            onContextMenu={isGit ? (e) => { e.preventDefault(); setGitMenu(true); } : undefined}
+            aria-haspopup={isGit ? 'menu' : undefined}
+            aria-expanded={isGit ? gitMenu : undefined}
             aria-current={mode === id ? 'page' : undefined}
-            title={chord ? `${label} (${chord})` : label}
+            aria-label={label}
+            title={[label, chord, waiting && `${attention.total} esperan tu decisión`].filter(Boolean).join(' · ')}
           >
-            <Icon size={16} />
-            <span className="modeswitch__label">{label}</span>
-            {id === 'orch' && attention.total > 0 && <span className="modeswitch__count" aria-label={`${attention.total} esperan tu decisión`}>{attention.total}</span>}
+            <Icon size={20} filled={mode === id} />
+            <span className="x-ml">{label}</span>
+            {waiting && <i className="x-modes-dot" aria-label={`${attention.total} esperan tu decisión`} />}
           </button>
         );
       })}
+      <GitModeMenu anchorRef={gitRef} open={gitMenu} onClose={closeGitMenu} />
     </nav>
   );
 }
 
 function ProjectMenu() {
-  const branch = useGitStore((state) => state.branch);
   const { workspaceRoot, recentFolders, openWorkspace } = useAppStore();
+  const branch = useGitStore((s) => (s.isRepo ? s.branch : null));
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -93,14 +132,12 @@ function ProjectMenu() {
 
   return (
     <>
-      <button ref={ref} className="projbtn tb__proj" onClick={() => setOpen((v) => !v)} title={workspaceRoot || 'Abrir una carpeta'}>
-        <IconFolderBar size={16} />
-        <span className="tb__projname">{baseName(workspaceRoot) || 'Sin carpeta'}</span>
-        {branch && <span className="tb__branch">{branch}</span>}
-        <IconChevronDown size={13} />
+      <button ref={ref} type="button" className={`x-ws ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title={workspaceRoot || 'Abrir una carpeta'} aria-haspopup="menu" aria-expanded={open}>
+        {baseName(workspaceRoot) || 'Sin carpeta'}
+        {branch && <span className="x-m">{branch}</span>}
+
       </button>
       <Popover anchorRef={ref} open={open} onClose={close} className="menu">
-        {branch && <button className="menu__item" onClick={() => { close(); useWorkbenchStore.getState().setMode('git'); }}><span className="menu__main">Rama · {branch}</span><span className="menu__hint">Cambiar en Git</span></button>}
         <div className="menu__label">Recientes</div>
         {recentFolders.length === 0 && <div className="menu__empty">Todavía no hay carpetas recientes</div>}
         {recentFolders.map((p) => (
@@ -111,7 +148,7 @@ function ProjectMenu() {
         ))}
         <div className="menu__sep" />
         <button className="menu__item" onClick={browse}>
-          <IconFolderOpen size={16} />
+          <IconFolderOpen size={18} />
           <span className="menu__main">Abrir carpeta…</span>
           <span className="menu__kbd">Ctrl O</span>
         </button>
@@ -120,58 +157,54 @@ function ProjectMenu() {
   );
 }
 
-function SettingsButton() {
-  const open = useWorkbenchStore((s) => s.page === 'settings');
-  const openSettings = useWorkbenchStore((s) => s.openSettings);
-  const closePage = useWorkbenchStore((s) => s.closePage);
-  return (
-    <button className={`ic tb__ic ${open ? 'is-on' : ''}`} onClick={() => (open ? closePage() : openSettings())} title="Ajustes" aria-label="Ajustes" aria-pressed={open}>
-      <IconGear size={18} />
-    </button>
-  );
-}
-
 // Lo que abre el botón derecho depende del modo: en Agente son los cambios,
 // en el resto es el agente de la conversación activa.
-const RIGHT_TITLE = { agent: 'Cambios', editor: 'Agente', design: 'Agente', git: 'Agente', orch: 'Agente' };
+const RIGHT_TITLE = { agent: 'Cambios', editor: 'Agente', design: 'Agente', git: 'Pull request', orch: 'Agente' };
 
-// Siempre los tres, en el mismo sitio. El inferior solo existe en el Editor:
-// fuera de él se queda atenuado en lugar de desaparecer y mover a los demás.
-function PanelToggles() {
+// Los tres paneles en un solo menú (opción A): izquierdo, inferior (solo en el Editor) y derecho, con
+// sus atajos. El botón se ve encendido si hay alguno abierto.
+function PanelsMenu() {
   const mode = useWorkbenchStore((s) => s.mode);
   const orchView = useWorkbenchStore((s) => s.orchView);
   const { left, right } = useWorkbenchStore(useShallow(selectSidePanels));
-  const { toggleSide, toggleAgent } = useWorkbenchStore();
+  const toggleSide = useWorkbenchStore((s) => s.toggleSide);
+  const toggleAgent = useWorkbenchStore((s) => s.toggleAgent);
   const terminalOpen = useAppStore((s) => s.panels.terminal);
   const toggleTerminal = useAppStore((s) => s.toggleTerminal);
   const inEditor = mode === 'editor';
-  // Con la ventana estrecha el panel derecho es un cajón: el botón sigue siendo el mismo.
+  // Con la ventana estrecha el panel derecho es un cajón: el interruptor sigue siendo el mismo.
   const drawer = useWorkbenchStore(selectRightDrawer);
-  const rightOn = useIsCompact() ? drawer : right;
-  const rightTitle = mode === 'orch' && orchView === 'ade' ? 'Inspector' : RIGHT_TITLE[mode] || 'Agente';
+  const ade = mode === 'orch' && orchView === 'ade';
+  const compact = useIsCompact();
+  const narrow = useNarrowerThan(INSPECTOR_MIN_WIDTH);
+  const rightOn = compact || (ade && narrow) ? drawer : right;
+  const rightTitle = ade ? 'Inspector' : RIGHT_TITLE[mode] || 'Agente';
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  const items = [
+    { id: 'left', label: 'Panel izquierdo', kbd: 'Ctrl B', on: !!left, Icon: IconPanelLeft, run: toggleSide },
+    { id: 'bottom', label: inEditor ? 'Panel inferior' : 'Panel inferior · solo en el Editor', kbd: 'Ctrl `', on: inEditor && !!terminalOpen, Icon: IconPanelBottom, run: toggleTerminal, disabled: !inEditor },
+    { id: 'right', label: `Panel derecho · ${rightTitle}`, kbd: 'Ctrl Alt B', on: !!rightOn, Icon: IconPanelRight, run: toggleAgent },
+  ];
+  const any = items.some((i) => i.on);
   return (
-    <div className="ptoggles" role="group" aria-label="Paneles">
-      <button
-        className={`ic tb__ic ${inEditor && terminalOpen ? 'is-on' : ''} ${inEditor ? '' : 'is-off'}`}
-        onClick={inEditor ? toggleTerminal : undefined}
-        aria-disabled={!inEditor}
-        title={inEditor ? 'Panel inferior (Ctrl `)' : 'Panel inferior · solo en el Editor'}
-        aria-label="Panel inferior"
-        aria-pressed={inEditor && !!terminalOpen}
-      >
-        <IconPanelBottom size={18} filled={inEditor && !!terminalOpen} />
+    <>
+      <button ref={ref} type="button" className={`x-ib ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title="Paneles" aria-label="Paneles" aria-haspopup="menu" aria-expanded={open}>
+        <IconPanelRight size={20} filled={any} />
       </button>
-      <button className={`ic tb__ic ${rightOn ? 'is-on' : ''}`} onClick={toggleAgent} title={`${rightTitle} (Ctrl Alt B)`} aria-label={mode === 'orch' && orchView === 'ade' ? 'Inspector' : 'Panel derecho'} aria-pressed={!!rightOn}>
-        <IconPanelRight size={18} filled={!!rightOn} />
-      </button>
-    </div>
+      <Popover anchorRef={ref} open={open} onClose={close} align="right" className="menu x-panels-menu">
+        {items.map(({ id, label, kbd, on, Icon, run, disabled }) => (
+          <button key={id} type="button" role="menuitemcheckbox" aria-checked={on} className="menu__item" disabled={disabled} onClick={() => { run(); }}>
+            <Icon size={18} filled={on} />
+            <span className="menu__main">{label}</span>
+            <span className="menu__kbd">{kbd}</span>
+            <span className="x-panels-check">{on && <IconCheck size={16} />}</span>
+          </button>
+        ))}
+      </Popover>
+    </>
   );
-}
-
-function LeftPanelButton() {
-  const { toggleSide } = useWorkbenchStore();
-  const { left } = useWorkbenchStore(useShallow(selectSidePanels));
-  return <button className={`ic tb__ic ${left ? 'is-on' : ''}`} onClick={toggleSide} aria-label="Panel izquierdo" title="Panel izquierdo (Ctrl B)" aria-pressed={!!left}><IconPanelLeft size={18} filled={!!left} /></button>;
 }
 
 export function TitleBar({ minimal = false }) {
@@ -180,39 +213,30 @@ export function TitleBar({ minimal = false }) {
 
   if (minimal) {
     return (
-      <header className="titlebar titlebar--min">
-        <div className="titlebar__brand" data-tauri-drag-region>
-          <LogoMark size={18} />
-          <span className="titlebar__word">lixbon</span>
-        </div>
-        <div className="titlebar__drag" data-tauri-drag-region />
-        <WindowControls flat />
+      <header className="x-tb x-tb--min" data-tauri-drag-region>
+        <div className="x-tb-l" data-tauri-drag-region><LogoMark size={28} /></div>
+        <div data-tauri-drag-region />
+        <div className="x-tb-r" data-tauri-drag-region><WindowControls flat /></div>
       </header>
     );
   }
 
-  // Tres zonas con el selector de modo siempre en el centro geométrico:
-  // «lo que tengo» a la izquierda, «lo que hago» en el medio y las
-  // herramientas de la ventana a la derecha.
+  // Tres zonas con los modos siempre en el centro geométrico: «lo que tengo» a la
+  // izquierda, «lo que hago» en el medio y las herramientas de la ventana a la derecha.
   return (
-    <header className="titlebar titlebar--ide" data-tauri-drag-region>
-      <div className="tb__l" data-tauri-drag-region>
+    <header className="x-tb" data-tauri-drag-region>
+      <div className="x-tb-l" data-tauri-drag-region>
         <AppMenu />
-        <LeftPanelButton />
         <ProjectMenu />
       </div>
       <ModeSwitch />
-      <div className="tb__r" data-tauri-drag-region>
-        <GlobalSearch />
-        <span className="tb__sep" />
-        <PanelToggles />
-        <span className="tb__sep" />
+      <div className="x-tb-r" data-tauri-drag-region>
         {remoteActive && (
-          <button className="ic tb__ic is-on" onClick={() => openModal('remote')} title="Sesión de control remoto activa" aria-label="Control remoto activo">
-            <IconTerminal size={18} />
+          <button type="button" className="x-ib on" onClick={() => openModal('remote')} title="Sesión de control remoto activa" aria-label="Control remoto activo">
+            <IconDevice size={20} />
           </button>
         )}
-        <SettingsButton />
+        <PanelsMenu />
         <TeamButton />
         <AccountMenu compact />
         <WindowControls flat />

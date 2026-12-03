@@ -156,8 +156,8 @@ export function BotonAcoplar({ canalId, conTexto = false }) {
     <button
       className={`ic tacoplar ${anclado ? 'is-on' : ''}`}
       onClick={() => alternar(canalId)}
-      aria-label={anclado ? 'Quitar del panel del IDE' : 'Acoplar al panel del IDE'}
-      title={anclado ? 'Quitar del panel del IDE' : 'Tenerla a mano en el panel derecho del IDE'}
+      aria-label={anclado ? 'Quitar de la barra del IDE' : 'Acoplar al panel del IDE'}
+      title={anclado ? 'Quitar de la barra del IDE' : 'Tenerla a mano en la barra inferior del IDE'}
     >
       <IconPanelRight size={15} />
       {conTexto && <span>{anclado ? 'En el IDE' : 'Acoplar al IDE'}</span>}

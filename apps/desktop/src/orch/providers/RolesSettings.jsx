@@ -23,7 +23,7 @@ function ReadOnlyWarnings({ role, provider, model, resolver, shown = [] }) {
     return () => { alive = false; };
   }, [role, provider, model, resolver, shown.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error) return <span className="srow__hint is-warn" role="alert">No se pudo leer la política de solo lectura: {error}</span>;
-  if (!warnings) return <span className="srow__hint">Leyendo la política de solo lectura…</span>;
+  if (!warnings) return <span className="srow__hint">Cargando…</span>;
   if (!warnings.length) return null;
   return (
     <ul className="orch__rolewarn" data-testid={`role-warnings-${role}`} aria-label={`Advertencias de solo lectura de ${role}`}>
@@ -61,7 +61,7 @@ export function RolesSettings({ roles, settings, providers, onSave, resolver = d
     <section className="ssec rise rise--2">
       <SectionHead
         label="Roles del equipo"
-        hint="El coordinador planifica con el modelo de su chat y lanza a cada hija por rol, con el proveedor, modelo y esfuerzo que elijas aquí (no puede cambiarlos). Pon lo barato en lo que solo lee y reserva el caro para cuando haga falta."
+        hint="Cada agente usa el modelo de su rol. Pon uno barato en lo que solo lee y guarda el caro para lo difícil."
       />
       <div className="ssec ssec--card ssec--rows">
         {providers === null && <span className="srow__hint">Consultando proveedores…</span>}

@@ -44,6 +44,16 @@ if (import.meta.hot) import.meta.hot.accept('./cmTheme', (module) => {
 const tabExt = (n) => [EditorState.tabSize.of(n), indentUnit.of(' '.repeat(n))];
 const sizeExt = (px) => EditorView.theme({ '&': { fontSize: `${px}px` } });
 
+// Flecha de plegar: el chevron del set (14 px, trazo 2), girado cuando el bloque está plegado.
+// El ▾ de texto salía diminuto al lado de los números.
+function foldMarker(open) {
+  const span = document.createElement('span');
+  span.className = `cm-foldmark ${open ? 'is-open' : ''}`;
+  span.title = open ? 'Plegar' : 'Desplegar';
+  span.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  return span;
+}
+
 function applyOptions(view, o) {
   view.dispatch({
     effects: [
@@ -68,7 +78,7 @@ export function CodeEditor({ path, content, options, reveal, baseline, diagnosti
       highlightActiveLineGutter(),
       highlightSpecialChars(),
       history(),
-      foldGutter({ openText: '▾', closedText: '▸' }),
+      foldGutter({ markerDOM: foldMarker }),
       drawSelection(),
       dropCursor(),
       EditorState.allowMultipleSelections.of(true),

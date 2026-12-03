@@ -11,111 +11,14 @@
   flex-direction: column;
 }
 
-.filetree__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 8px 10px 8px 14px;
-  flex-shrink: 0;
-}
-
-.filetree__root-name {
-  font-size: var(--text-meta, 12.5px);
-  font-weight: var(--weight-title, 600);
-  letter-spacing: 0.02em;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.filetree__actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.filetree__actions .icon-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius);
-  color: var(--ink-soft);
-}
-
-.filetree__actions .icon-btn:hover {
-  color: var(--ink);
-}
-
 .filetree__body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px 0 14px;
-}
-
-.filetree__node {
+  padding: 0 0 14px;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  font-size: var(--text-meta, 13px);
-  color: var(--ink-soft);
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.filetree__node:hover {
-  background: rgba(var(--ink-rgb), 0.045);
-  color: var(--ink);
-}
-
-.filetree__node.is-active {
-  background: var(--bg-tertiary);
-  color: var(--ink);
-  font-weight: 500;
-}
-
-/* Carpeta resaltada mientras arrastras un archivo/carpeta encima. */
-.filetree__node.is-drop-target {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  outline: 1px solid color-mix(in srgb, var(--accent-deep) 60%, transparent);
-  outline-offset: -1px;
-}
-
-.filetree__node svg {
-  flex-shrink: 0;
-}
-
-.filetree__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.filetree__node-actions {
-  display: none;
-  margin-left: auto;
+  flex-direction: column;
   gap: 2px;
-}
-
-.filetree__node:hover .filetree__node-actions {
-  display: inline-flex;
-}
-
-.filetree__node-actions button {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: 5px;
-  color: var(--ink-soft);
-}
-
-.filetree__node-actions button:hover {
-  color: var(--ink);
-  background: rgba(var(--ink-rgb), 0.08);
 }
 
 .filetree__inline-form {
@@ -124,7 +27,7 @@
 
 .filetree__inline-input {
   width: 100%;
-  font-size: var(--text-meta, 13px);
+  font-size: 13px;
   padding: 5px 10px;
   border-radius: var(--radius);
   background: var(--bg);
@@ -140,14 +43,14 @@
   gap: 14px;
   padding: 24px;
   text-align: center;
-  color: var(--ink-soft);
-  font-size: var(--text-row, 13.5px);
+  color: var(--ink-muted);
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .filetree__hint {
-  font-size: var(--text-meta, 12px);
-  color: var(--ink-soft);
+  font-size: 13px;
+  color: var(--ink-muted);
   padding: 4px 14px 8px;
 }
 

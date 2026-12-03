@@ -61,6 +61,11 @@ export function TaskDiffView({ taskId, api = defaultReviewApi, onDecided, onRevi
     try {
       const d = await api.fetchDiff(taskId);
       if (id !== reqId.current) return;
+      // Sin respuesta del host no hay nada que revisar todavía (antes rompía la vista entera).
+      if (!d || typeof d !== 'object') {
+        setState({ status: 'error', noBranch: true, retry: true, message: 'Todavía no hay cambios que revisar en esta rama.' });
+        return;
+      }
       setState({ status: 'ready', diff: d });
     } catch (e) {
       if (id !== reqId.current) return;

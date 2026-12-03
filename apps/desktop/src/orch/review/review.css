@@ -1,13 +1,13 @@
-.tdv { padding: 10px 14px; font-size: 12px; display: flex; flex-direction: column; gap: 8px; }
+.tdv { padding: 10px 14px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
 .tdv__head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .tdv__totals { opacity: .8; }
 .tdv__add { color: #3fa45b; }
 .tdv__del { color: #d05050; }
-.tdv__st { font-size: 11px; opacity: .7; }
+.tdv__st { font-size: 13px; opacity: .7; }
 .tdv__files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .tdv__file { border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 6px; overflow: hidden; }
 .tdv__fhead { padding: 4px 8px; background: rgba(127,127,127,.1); }
-.tdv__patch { margin: 0; padding: 4px 0; overflow-x: auto; font-size: 12px; }
+.tdv__patch { margin: 0; padding: 4px 0; overflow-x: auto; font-size: 13px; }
 .tdv__ln { padding: 0 8px; white-space: pre; }
 .tdv__ln--add { background: rgba(63,164,91,.15); }
 .tdv__ln--del { background: rgba(208,80,80,.15); }

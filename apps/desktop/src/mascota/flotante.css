@@ -56,19 +56,19 @@ html, body.mascota-ventana, .mascota-ventana #root {
   justify-content: space-between;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 13px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.6;
 }
 
-.flotante__texto { display: grid; margin: 0; font-size: 13.5px; line-height: 1.4; }
+.flotante__texto { display: grid; margin: 0; font-size: 15px; line-height: 1.4; }
 
 .flotante__grito {
   margin: 0;
   font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 19px;
+  font-weight: 400;
+  font-size: 20px;
   line-height: 1.15;
   animation: flotante-tiembla 0.25s steps(2) infinite;
 }
@@ -81,7 +81,7 @@ html, body.mascota-ventana, .mascota-ventana #root {
   border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, 0.1);
   color: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 .flotante__btn:hover { background: rgba(0, 0, 0, 0.18); }

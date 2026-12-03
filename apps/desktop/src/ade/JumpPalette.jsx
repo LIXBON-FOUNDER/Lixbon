@@ -98,9 +98,9 @@ function buildGroups({ projects, tasks, attention, recents, query }) {
   });
 
   const groups = [
-    { kind: 'project', label: 'Projects', items: orderMatches(projectItems, query) },
-    { kind: 'task', label: 'Tasks', items: orderMatches(taskItems, query) },
-    { kind: 'attention', label: 'Attention', items: orderMatches(attentionItems, query) },
+    { kind: 'project', label: 'Proyectos', items: orderMatches(projectItems, query) },
+    { kind: 'task', label: 'Tareas', items: orderMatches(taskItems, query) },
+    { kind: 'attention', label: 'Atención', items: orderMatches(attentionItems, query) },
   ];
   if (query) return groups;
 
@@ -326,8 +326,8 @@ export function JumpPalette({
       >
         <header className="jpal__header">
           <div>
-            <h2 id={headingId} className="jpal__title">Jump Palette</h2>
-            <p id={helpId} className="jpal__help">Projects, Tasks y Attention · busca por nombre, título, ID o rama.</p>
+            <h2 id={headingId} className="jpal__title">Ir a un proyecto, una tarea o algo de Atención</h2>
+            <p id={helpId} className="jpal__help">Busca por nombre, título, ID o rama.</p>
           </div>
           <button ref={closeButtonRef} type="button" className="jpal__close" aria-label="Cerrar Jump Palette" onClick={close}>
             <span aria-hidden="true">×</span>
@@ -348,7 +348,7 @@ export function JumpPalette({
           aria-describedby={helpId}
           value={typeof query === 'string' ? query : ''}
           onChange={(event) => onQueryChange?.(event.currentTarget.value)}
-          placeholder="Buscar por nombre, título, ID o rama…"
+          placeholder="Ir a un proyecto, una tarea o algo de Atención…"
           autoComplete="off"
           spellCheck={false}
         />

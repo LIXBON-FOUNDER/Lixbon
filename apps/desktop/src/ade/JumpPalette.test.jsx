@@ -50,9 +50,9 @@ describe('JumpPalette', () => {
     const input = screen.getByRole('combobox', { name: 'Buscar Projects, Tasks y Attention' });
     expect(document.activeElement).toBe(input);
     const listbox = screen.getByRole('listbox', { name: 'Resultados de navegación' });
-    expect(within(screen.getByRole('group', { name: 'Projects' })).getAllByRole('option')).toHaveLength(1);
-    expect(within(screen.getByRole('group', { name: 'Tasks' })).getAllByRole('option')).toHaveLength(1);
-    expect(within(screen.getByRole('group', { name: 'Attention' })).getAllByRole('option')).toHaveLength(1);
+    expect(within(screen.getByRole('group', { name: 'Proyectos' })).getAllByRole('option')).toHaveLength(1);
+    expect(within(screen.getByRole('group', { name: 'Tareas' })).getAllByRole('option')).toHaveLength(1);
+    expect(within(screen.getByRole('group', { name: 'Atención' })).getAllByRole('option')).toHaveLength(1);
     expect(Array.from(listbox.children).every((child) => child.getAttribute('role') === 'group')).toBe(true);
     for (const group of listbox.children) {
       expect(group.getAttribute('aria-label')).toBeTruthy();
@@ -71,7 +71,7 @@ describe('JumpPalette', () => {
     expect(screen.getByRole('option', { name: /Ship auth/ })).toBeTruthy();
     fireEvent.change(input, { target: { value: 'feat/auth' } });
     expect(screen.getByRole('option', { name: /Ship auth/ })).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Projects' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Proyectos' })).toBeNull();
     fireEvent.change(input, { target: { value: 'shp auth' } });
     expect(screen.queryByRole('option')).toBeNull();
     expect(screen.getAllByRole('status')).toHaveLength(1);
@@ -290,7 +290,7 @@ describe('JumpPalette', () => {
     const input = screen.getByRole('combobox', { name: 'Buscar Projects, Tasks y Attention' });
     const closeButton = screen.getByRole('button', { name: 'Cerrar Jump Palette' });
 
-    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Jump Palette' }));
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Ir a un proyecto, una tarea o algo de Atención' }));
     expect(document.activeElement).toBe(input);
     fireEvent.keyDown(input, { key: 'Tab' });
     expect(document.activeElement).toBe(closeButton);
@@ -299,7 +299,7 @@ describe('JumpPalette', () => {
     expect(document.activeElement).toBe(input);
     fireEvent.keyDown(input, { key: 'Tab' });
     expect(document.activeElement).toBe(closeButton);
-    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Jump Palette' }));
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Ir a un proyecto, una tarea o algo de Atención' }));
     fireEvent.keyDown(input, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -427,14 +427,14 @@ describe('JumpPalette · recientes', () => {
     renderPalette('', onNavigate);
 
     const groupNames = screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'));
-    expect(groupNames).toEqual(['Recientes', 'Projects', 'Tasks']);
+    expect(groupNames).toEqual(['Recientes', 'Proyectos', 'Tareas']);
     const recent = within(screen.getByRole('group', { name: 'Recientes' })).getAllByRole('option');
     expect(recent.map((option) => option.textContent)).toEqual([
       expect.stringContaining('Segunda'),
       expect.stringContaining('Beta'),
     ]);
-    expect(within(screen.getByRole('group', { name: 'Projects' })).getAllByRole('option')).toHaveLength(1);
-    expect(within(screen.getByRole('group', { name: 'Tasks' })).getAllByRole('option')).toHaveLength(1);
+    expect(within(screen.getByRole('group', { name: 'Proyectos' })).getAllByRole('option')).toHaveLength(1);
+    expect(within(screen.getByRole('group', { name: 'Tareas' })).getAllByRole('option')).toHaveLength(1);
 
     const input = screen.getByRole('combobox', { name: 'Buscar Projects, Tasks y Attention' });
     expect(activeOption(input)).toBe(recent[0]);
@@ -445,6 +445,6 @@ describe('JumpPalette · recientes', () => {
   it('con una búsqueda vuelve a los grupos normales', () => {
     renderPalette('Segunda');
     expect(screen.queryByRole('group', { name: 'Recientes' })).toBeNull();
-    expect(within(screen.getByRole('group', { name: 'Tasks' })).getAllByRole('option')).toHaveLength(1);
+    expect(within(screen.getByRole('group', { name: 'Tareas' })).getAllByRole('option')).toHaveLength(1);
   });
 });

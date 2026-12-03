@@ -18,7 +18,7 @@ export function NewAgentItems({ providers, onPick, onOpenTerminal }) {
         if (e.kind === 'terminal') onOpenTerminal?.(e.id);
         else if (canOpenChat(e.id)) onPick(e.id);
       }}>
-      {e.id === 'claude' ? <ClaudeMark size={14} /> : <span style={{ width: 14, display: 'inline-block' }} aria-hidden />}
+      {e.id === 'claude' ? <ClaudeMark size={16} /> : <span style={{ width: 16, display: 'inline-block' }} aria-hidden />}
       <span className="menu__main">{e.label}{e.kind === 'terminal' && !e.disabled && <span className="newagent__reason"> — terminal</span>}{e.reason && <span className="newagent__reason"> — {e.reason}</span>}
         {e.warnings.map((w) => <span key={w} className="newagent__warn" data-testid={`newagent-warning-${e.id}`}>{w}</span>)}
         {e.blocked.map((b) => <span key={b.profile} className="newagent__blocked" data-testid={`newagent-blocked-${e.id}-${b.profile}`}>{profileName(b.profile)} bloqueado: {b.reason}</span>)}

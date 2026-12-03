@@ -234,6 +234,13 @@ export const useAppStore = create((set, get) => ({
     set({ currentModel: model });
   },
 
+  /** Razonamiento del agente de Lixbon: auto | off | low | medium | high | on (menú del modelo). */
+  reasoning: localStorage.getItem('lixbon_reasoning') || 'auto',
+  setReasoning: (reasoning) => {
+    localStorage.setItem('lixbon_reasoning', reasoning);
+    set({ reasoning });
+  },
+
   setAvailableModels: (availableModels) => set({ availableModels }),
 
   setModelRoles: (modelRoles) => set({ modelRoles }),

@@ -1,5 +1,9 @@
 // Generado: marcado de cada icono (línea y relleno). No editar a mano.
 export default {
+ "carriles": {
+  "linea": "<g class=\"pt-all\"><path d=\"M3 6h9\"/><circle cx=\"15\" cy=\"6\" r=\"2\"/><path d=\"M3 12h13\"/><circle cx=\"19\" cy=\"12\" r=\"2\"/><path d=\"M3 18h5\"/><circle cx=\"11\" cy=\"18\" r=\"2\"/></g>",
+  "relleno": "<g class=\"pt-all\"><g class=\"sol\"><path class=\"k\" d=\"M3 6h9\"/><circle class=\"s\" cx=\"15\" cy=\"6\" r=\"2\"/><path class=\"k\" d=\"M3 12h13\"/><circle class=\"s\" cx=\"19\" cy=\"12\" r=\"2\"/><path class=\"k\" d=\"M3 18h5\"/><circle class=\"s\" cx=\"11\" cy=\"18\" r=\"2\"/></g></g>"
+ },
  "chat": {
   "linea": "<g class=\"pt-all\"><path d=\"M12 4c4.97 0 9 3.36 9 7.5S16.97 19 12 19c-1.1 0-2.15-.16-3.12-.46l-4.28 1.4a.6.6 0 0 1-.75-.76l1.18-3.53C3.77 14.4 3 13 3 11.5 3 7.36 7.03 4 12 4Z\"/></g>",
   "relleno": "<g class=\"pt-all\"><g class=\"sol\"><path class=\"s\" d=\"M12 4c4.97 0 9 3.36 9 7.5S16.97 19 12 19c-1.1 0-2.15-.16-3.12-.46l-4.28 1.4a.6.6 0 0 1-.75-.76l1.18-3.53C3.77 14.4 3 13 3 11.5 3 7.36 7.03 4 12 4Z\"/></g></g>"
@@ -390,7 +394,7 @@ export default {
  },
  "paleta": {
   "linea": "<g class=\"pt-all\"><path d=\"M12 3a9 9 0 0 0 0 18c1.1 0 2-.8 2-1.9 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-1.9 2-1.9h2a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z\"/><circle class=\"f\" cx=\"7.5\" cy=\"11.5\" r=\"1.25\"/><circle class=\"f\" cx=\"9.5\" cy=\"7.5\" r=\"1.25\"/><circle class=\"f\" cx=\"14.5\" cy=\"7.5\" r=\"1.25\"/></g>",
-  "relleno": null
+  "relleno": "<defs><mask id=\"lx__ID__a\" maskUnits=\"userSpaceOnUse\" x=\"-2\" y=\"-2\" width=\"28\" height=\"28\"><g class=\"mk\"><rect class=\"mw\" x=\"-2\" y=\"-2\" width=\"28\" height=\"28\"/><circle class=\"f\" cx=\"7.5\" cy=\"11.5\" r=\"1.5\"/><circle class=\"f\" cx=\"9.5\" cy=\"7.5\" r=\"1.5\"/><circle class=\"f\" cx=\"14.5\" cy=\"7.5\" r=\"1.5\"/></g></mask></defs><g class=\"pt-all\"><g class=\"sol\" mask=\"url(#lx__ID__a)\"><path class=\"s\" d=\"M12 3a9 9 0 0 0 0 18c1.1 0 2-.8 2-1.9 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-1.9 2-1.9h2a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z\"/></g></g>"
  },
  "cursor": {
   "linea": "<g class=\"pt-all\"><path d=\"M4.95 5.61Q4.5 4.5 5.61 4.95L18.39 10.05Q19.5 10.5 18.38 10.93L14.12 12.57Q13 13 12.57 14.12L10.93 18.38Q10.5 19.5 10.05 18.39Z\"/></g>",

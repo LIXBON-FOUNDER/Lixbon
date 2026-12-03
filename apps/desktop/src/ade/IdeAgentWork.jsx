@@ -11,8 +11,10 @@ import { AttemptPinnedDiff } from './AttemptPinnedDiff';
 import { AttemptOwnership } from './AttemptOwnership';
 import { AttemptTransfer } from './AttemptTransfer';
 import { relativeFile } from './f6Contract';
+import { StatusIcon } from '../components/StatusIcon';
+import { IconX } from '../components/Icons';
+import { IconModeOrch } from '../components/IdeIcons';
 import './f6.css';
-import { StatusIcon } from '@lixbon/icons/status';
 
 export function relativeEditorFile(root, path) {
   if (!root || !path) return null;
@@ -39,26 +41,45 @@ export function IdeOwnershipBanner({ active, onSelect }) {
   const report = query.status === 'ready' ? query.data : null;
   const owner = report?.owner;
   const select = (a) => onSelect({ project_id: scope.project_id, task_id: a.task_id, attempt_id: a.id ?? a.attempt_id });
-  if (!bound) return <details className="f6-ide f6-ide--unbound"><summary aria-label="AI Work" title="AI Work · Propiedad del workspace"><StatusIcon kind="branch" size={16}/><span className="sr-only">AI Work</span></summary><p>Workspace sin vínculo verificado. Abre un Attempt desde ADE para consultar su propietario.</p></details>;
-  return <div className="f6-ide" aria-label="AI Work" role="region">
-    {!bound ? <p>AI Work · Workspace sin vínculo verificado. Abre un Attempt desde ADE para consultar su propietario.</p> : <>
-      <p>{scope.task_id} / {scope.attempt_id} · {scope.branch ?? 'sin rama'} · {scope.host ?? 'host no informado'} · {scope.root}</p>
-      {path && !file && <p role="alert">El archivo seleccionado pertenece a otro workspace. No se añade como contexto de este Attempt.</p>}
-      {!report && <p role="status">{query.error ? `Propiedad desconocida: ${query.error}` : 'Verificando propiedad…'}</p>}
-      {owner?.state === 'none' && <p>Sin propietario activo · {owner.reason}. Los intentos históricos no poseen este workspace.</p>}
-      {owner?.state === 'ambiguous' && <p role="alert">Propiedad ambigua: selecciona un Attempt explícitamente.</p>}
-      {(owner?.state === 'owned' ? [owner.attempt] : owner?.candidates ?? []).map((a) => <span key={a.id}>
-        AI WORK · {a.task_id} / {a.id} · {a.provider} · {a.status} · {a.held_by === 'human' ? 'control humano' : 'control del agente'}{' '}
-        <button className="lk" onClick={() => select(a)}>Abrir sidecar {a.id}</button>{' '}
-        <button className="lk" onClick={() => openInAde({ project_id: scope.project_id, task_id: a.task_id, attempt_id: a.id })}>Open in ADE</button>
-      </span>)}
-      {report?.evidence.completeness === 'partial' && <p>Evidencia parcial: no se conoce todo el historial de esta ruta.</p>}
-      {report?.touched_by.length > 0 && <details><summary>Attempts que tocaron {file ?? 'esta ruta'}</summary><ul>{report.touched_by.map((a) => <li key={a.attempt_id}>{a.attempt_id} · {a.status} · {a.evidence.provenance}{' '}
-        {a.link && <button className="lk" onClick={() => window.dispatchEvent(new CustomEvent('lixbon:open-link', { detail: { url: a.link } }))}>Abrir diff de este Attempt</button>}
-      </li>)}</ul></details>}
-      <button className="lk" onClick={() => select({ id: scope.attempt_id, task_id: scope.task_id })}>Abrir Attempt del workspace</button>
-    </>}
-  </div>;
+  // Sin vínculo con un intento no hay nada que contar: el aviso no aparece.
+  if (!bound) return null;
+  const owners = owner?.state === 'owned' ? [owner.attempt] : owner?.candidates ?? [];
+  const ambiguous = owner?.state === 'ambiguous';
+  return (
+    <div className={`c-aviso ${ambiguous || (path && !file) ? 'c-aviso--warn' : 'c-aviso--info'} x-f6`} role="region" aria-label="Intento de este workspace">
+      <span className="ic"><IconModeOrch size={16} /></span>
+      <div className="x-f6-t">
+        <span>
+          Este workspace es del intento <b>{scope.attempt_id}</b> · tarea {scope.task_id}
+          <span className="x-f6-m"> · {scope.branch ?? 'sin rama'} · {scope.host ?? 'equipo no informado'}</span>
+        </span>
+        {path && !file && <span role="alert">El archivo abierto es de otro workspace: no se añade como contexto de este intento.</span>}
+        {!report && <span role="status" className="x-f6-m">{query.error ? `No se sabe de quién es: ${query.error}` : 'Comprobando de quién es…'}</span>}
+        {owner?.state === 'none' && <span className="x-f6-m">Ningún intento lo tiene ahora · {owner.reason}.</span>}
+        {ambiguous && <span role="alert">Varios intentos lo reclaman: elige uno.</span>}
+        {owners.map((a) => (
+          <span key={a.id} className="x-f6-own">
+            <StatusIcon status={a.held_by === 'human' ? 'paused' : 'active'} size={14} />
+            {a.id} · {a.provider} · {a.held_by === 'human' ? 'lo controlas tú' : 'lo controla el agente'}
+            <button type="button" className="x-btn x-sm" onClick={() => select(a)}>Abrir aquí</button>
+            <button type="button" className="x-btn x-gho x-sm" onClick={() => openInAde({ project_id: scope.project_id, task_id: a.task_id, attempt_id: a.id })}>Abrir en el ADE</button>
+          </span>
+        ))}
+        {report?.evidence?.completeness === 'partial' && <span className="x-f6-m">Historial parcial: no se sabe todo lo que tocó esta ruta.</span>}
+        {report?.touched_by.length > 0 && (
+          <details className="x-disc">
+            <summary>Intentos que tocaron {file ?? 'esta ruta'}</summary>
+            <ul className="x-f6-list">{report.touched_by.map((a) => (
+              <li key={a.attempt_id}>{a.attempt_id} · {a.status} · {a.evidence.provenance}{' '}
+                {a.link && <button type="button" className="x-btn x-gho x-sm" onClick={() => window.dispatchEvent(new CustomEvent('lixbon:open-link', { detail: { url: a.link } }))}>Ver su diff</button>}
+              </li>
+            ))}</ul>
+          </details>
+        )}
+      </div>
+      {!owners.length && <span className="a"><button type="button" className="x-btn x-sm" onClick={() => select({ id: scope.attempt_id, task_id: scope.task_id })}>Abrir el intento</button></span>}
+    </div>
+  );
 }
 
 function SidecarAttempt({ target, active }) {
@@ -77,12 +98,17 @@ function SidecarAttempt({ target, active }) {
   const file = relativeEditorFile(root, path);
   const source = scope?.attempt_id === target.attempt_id && scope.root === root && file && scope.revision
     ? { file, line: cursor?.selectionStartLine ?? cursor?.line ?? 1, end_line: cursor?.selectionEndLine ?? cursor?.line ?? 1, revision: scope.revision } : undefined;
-  if (!attempt || attempt.id !== target.attempt_id || attempt.task_id !== target.task_id || knownProject.current !== target.project_id) return <p role="status">{state.error ?? 'Verificando Attempt del sidecar…'}</p>;
+  if (!attempt || attempt.id !== target.attempt_id || attempt.task_id !== target.task_id || knownProject.current !== target.project_id) return <p role="status" className="x-dock-note">{state.error ?? 'Comprobando el intento…'}</p>;
   return <>
-    <p><strong>{attempt.id}</strong> · {attempt.provider} / {attempt.model ?? 'modelo no informado'} · {attempt.status}</p>
-    <p>El sidecar permanece vinculado a este Attempt al cambiar de archivo.</p>
-    <button className="lk" onClick={() => openInAde(target)}>Open in ADE</button>
-    <div role="group" aria-label="Vista del sidecar"><button className="btn btn--ghost btn--sm" aria-pressed={tab === 'agent'} onClick={() => setTab('agent')}>Agente</button><button className="btn btn--ghost btn--sm" aria-pressed={tab === 'review'} onClick={() => setTab('review')}>Review inline</button></div>
+    <div className="x-sec x-f6-head">
+      <span className="x-f6-m">{attempt.provider} · {attempt.model ?? 'modelo no informado'} · {attempt.status}</span>
+      <span className="x-f6-m">Este panel sigue con este intento aunque cambies de archivo.</span>
+      <span className="c-tabs" role="tablist" aria-label="Vista del intento">
+        <button type="button" role="tab" aria-selected={tab === 'agent'} className={`c-tab ${tab === 'agent' ? 'on' : ''}`} onClick={() => setTab('agent')}>Agente</button>
+        <button type="button" role="tab" aria-selected={tab === 'review'} className={`c-tab ${tab === 'review' ? 'on' : ''}`} onClick={() => setTab('review')}>Revisión</button>
+        <button type="button" className="x-btn x-gho x-sm" style={{ marginLeft: 'auto' }} onClick={() => openInAde(target)}>Abrir en el ADE</button>
+      </span>
+    </div>
     <div hidden={tab !== 'agent'}>
       <AttemptOwnership attempt={attempt} active={active && tab === 'agent'} onChanged={state.retry} />
       <AttemptQueue attempt={attempt} active={active && tab === 'agent'} contextSource={source ? { project_id: target.project_id, task_id: target.task_id, attempt_id: target.attempt_id, file: source.file, line: source.line, revision: source.revision, view: 'overview' } : undefined} />
@@ -94,7 +120,7 @@ function SidecarAttempt({ target, active }) {
       <AttemptProofPack attempt={attempt} active={active} />
       <AttemptTransfer attempt={attempt} projectId={target.project_id} source={source} active={active} />
       {active && <AttemptPinnedDiff attempt={attempt} file={file} />}
-      <button className="lk" onClick={() => openInAde(target)}>Abrir revisión completa en ADE</button>
+      <button type="button" className="x-btn x-sm" onClick={() => openInAde(target)}>Abrir la revisión completa en el ADE</button>
     </div>}
   </>;
 }
@@ -103,9 +129,12 @@ export function IdeAgentSidecars({ target, active, onClose }) {
   const [visited, setVisited] = useState([]);
   // Retained panels keep the Core composer draft and scroll tied to an explicit Attempt.
   if (target && !visited.some((t) => t.attempt_id === target.attempt_id)) setVisited([...visited, target]);
-  return <aside className="f6-sidecar" aria-label="Agente del IDE" hidden={!target}>
-    <button className="btn btn--ghost btn--sm" onClick={onClose}>Cerrar sidecar</button>
-    {visited.map((t) => <div key={t.attempt_id} hidden={t.attempt_id !== target?.attempt_id}>
+  return <aside className="x-pane f6-sidecar" aria-label="Intento en el IDE" hidden={!target}>
+    <div className="x-ph">
+      <span className="t">Intento {target?.attempt_id}</span>
+      <button type="button" className="x-ib" onClick={onClose} aria-label="Cerrar el panel del intento" title="Cerrar"><IconX size={15} /></button>
+    </div>
+    {visited.map((t) => <div key={t.attempt_id} className="f6-sidecar-body" hidden={t.attempt_id !== target?.attempt_id}>
       <SidecarAttempt target={t} active={active && t.attempt_id === target?.attempt_id} />
     </div>)}
   </aside>;

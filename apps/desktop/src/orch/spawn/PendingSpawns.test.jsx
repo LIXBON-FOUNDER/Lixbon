@@ -98,7 +98,7 @@ describe('PendingSpawnsPanel', () => {
     fireEvent.click(approveBtn());
     fireEvent.click(approveBtn());
     expect(api.approve).toHaveBeenCalledTimes(1);
-    expect(approveBtn().disabled).toBe(true);
+    expect(approveBtn().getAttribute('aria-busy')).toBe('true');
     expect(screen.getByRole('button', { name: 'Rechazar' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Rechazar' }));
     expect(api.reject).not.toHaveBeenCalled();

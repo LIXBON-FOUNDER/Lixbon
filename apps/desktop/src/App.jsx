@@ -4,6 +4,10 @@ import { useConnection } from './hooks/useConnection';
 import { AuthScreen } from './sections/Auth/AuthScreen';
 import { AppShell } from './layout/AppShell';
 import { TitleBar } from './layout/TitleBar';
+import { Tooltips } from './components/Tooltips';
+import { installCtrlHint } from './components/Kbd';
+
+installCtrlHint();
 import { Onboarding, ONBOARDED_KEY } from './modes/Onboarding';
 
 export default function App() {
@@ -45,9 +49,10 @@ export default function App() {
   };
 
   return (
-    <div className="app-frame">
+    <div className="x-win">
       <TitleBar minimal={!hydrated || !apiKey || onboarding} />
-      <div className="app-frame__body">{renderBody()}</div>
+      <div className="x-win-body">{renderBody()}</div>
+      <Tooltips />
     </div>
   );
 }

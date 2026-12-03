@@ -74,9 +74,14 @@ describe('atajos de panel en el Orquestador', () => {
     expect(useWorkbenchStore.getState().sideView).toBe('files');
     expect(useWorkbenchStore.getState().sideOpen).toBe(true);
 
-    useWorkbenchStore.setState({ mode: 'git' });
+  });
+
+  it.each(['git', 'agent', 'design'])('Ctrl+Alt+B alterna el panel derecho de %s sin cambiar de modo', async (mode) => {
+    useWorkbenchStore.setState({ mode, drawer: false });
+    const before = useWorkbenchStore.getState().modePanels[mode].right;
     await runCommand(DEFAULT_KEYMAP['ctrl+alt+b']);
-    expect(useWorkbenchStore.getState().mode).toBe('editor');
-    expect(useWorkbenchStore.getState().agentOpen).toBe(false);
+    const state = useWorkbenchStore.getState();
+    expect(state.mode).toBe(mode);
+    if (!state.drawer) expect(state.modePanels[mode].right).toBe(!before);
   });
 });

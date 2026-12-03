@@ -137,7 +137,7 @@ export function EffectivePolicyView({ worktree, role = null, model = null, initi
         </dl>
       )}
       {consultOnly && <p className="policy__muted">Solo consulta: sin rol no se lanza ninguna tarea.</p>}
-      <button type="button" className="policy__launch" disabled={!canLaunch} onClick={launch}>
+      <button type="button" className="x-btn x-pri policy__launch" disabled={!canLaunch && !busy} aria-busy={busy || undefined} onClick={busy ? undefined : launch}>
         {launchLabel}
       </button>
     </section>

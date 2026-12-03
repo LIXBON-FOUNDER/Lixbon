@@ -4,18 +4,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useMcpStore } from '../../../store/mcpStore';
 import { useAppStore } from '../../../store/appStore';
-import { useFileViewStore } from '../../../store/fileViewStore';
+import { useWorkbenchStore } from '../../../store/workbenchStore';
 import {
   MCP_CATALOG, saveMcpServer, removeMcpServer, splitCommandLine, joinCommandLine,
   remoteSpec, remoteUrlOf, parseMcpJson, specFrom, slug,
 } from '../../../lib/mcp';
 import { Switch } from '../../../components/Switch';
+import { BrandLogo, brandOf } from '../../../components/BrandLogo';
 import { Segmented } from '../../../components/Segmented';
 import { SpinRing } from '../../../components/Ring';
 import { StatusMark } from '../../Extensions/McpList';
 import { ServiceMark } from '../../../components/ServiceMark';
 import { PageHead } from '../SettingsParts';
-import { IconPlus, IconRefresh, IconTrash, IconPencil, IconEye, IconEyeOff, IconX, IconDownload, IconExternal, IconPuzzle } from '../../../components/Icons';
+import { IconPlus, IconRefresh, IconTrash, IconPencil, IconEye, IconEyeOff, IconX, IconDownload } from '../../../components/Icons';
 
 const SCOPE_LABEL = { usuario: 'Global', proyecto: 'Proyecto' };
 const emptyRows = () => [{ key: '', value: '' }];
@@ -158,7 +159,7 @@ function ServerForm({ editing, root, onDone }) {
             URL del servidor
             <div className="field field--strong"><input className="mono" value={url} placeholder="https://mcp.ejemplo.com/mcp" spellCheck={false} onChange={(e) => setUrl(e.target.value)} /></div>
           </label>
-          <span className="srow__hint">Se conecta con <span className="mono">mcp-remote</span> (necesita Node). Si el servidor pide iniciar sesión, se abrirá el navegador la primera vez.</span>
+          <span className="srow__hint">Se conecta con <span className="mono">mcp-remote</span> (necesita Node). Si pide iniciar sesión, se abre el navegador.</span>
           <span className="fieldlabel">Cabeceras <span className="srow__hint">opcional, por ejemplo Authorization = Bearer …</span></span>
           <KeyValues rows={headers} onChange={setHeaders} keyHint="Authorization" valueHint="Bearer …" />
         </>
@@ -174,7 +175,7 @@ function ServerForm({ editing, root, onDone }) {
             placeholder={'{\n  "mcpServers": {\n    "github": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-github"]\n    }\n  }\n}'}
             onChange={(e) => setJson(e.target.value)}
           />
-          <span className="srow__hint">El bloque que traen las documentaciones para Claude, Cursor o VS Code. Puede tener varios servidores.</span>
+          <span className="srow__hint">El bloque JSON de la documentación del servidor. Puede traer varios.</span>
         </label>
       )}
 
@@ -223,13 +224,13 @@ function ImportPanel({ root, installed, onDone }) {
         <div className="panelhead__fill" />
         <button type="button" className="ic" title="Cerrar" onClick={() => onDone(null)}><IconX size={13} /></button>
       </div>
-      <span className="srow__hint">Claude Code, Claude Desktop, Cursor y VS Code. Se copian a tu configuración global de Lixbon; los originales no se tocan.</span>
+      <span className="srow__hint">De Claude Code, Claude Desktop, Cursor y VS Code. Los originales no cambian.</span>
       {sources === null && <span className="srow__hint"><SpinRing size={12} /> Buscando…</span>}
-      {sources?.length === 0 && <span className="srow__hint">No se encontró ningún servidor MCP en otros agentes.</span>}
+      {sources?.length === 0 && <span className="srow__hint">No encontramos servidores MCP en otros agentes.</span>}
       {sources?.map((s) => (
         <label key={s.id} className="mcpf__pick">
           <input type="checkbox" checked={!!picked[s.id]} disabled={!s.spec} onChange={(e) => setPicked({ ...picked, [s.id]: e.target.checked })} />
-          <span className="mcprow__tile mcprow__tile--brand"><ServiceMark name={s.name} size={20} /></span>
+          <span className="mcprow__tile"><BrandLogo brand={brandOf({ name: s.name, args: s.spec ? [joinCommandLine(s.spec)] : [] })} size={18} /></span>
           <span className="mcprow__main">
             <span className="srow__label">{s.name}{installed[s.name] && <span className="orch__pill">ya instalado</span>}</span>
             <span className="mono srow__tools">{s.source} · {s.remote ? `remoto: ${remoteUrlOf(s.spec)}` : s.spec ? joinCommandLine(s.spec) : 'formato no compatible'}</span>
@@ -262,13 +263,13 @@ function ServerRow({ s, root, onEdit }) {
     await removeMcpServer(s.source, root, s.name);
     await stop(s.name);
     await load(root);
-    useFileViewStore.getState().close(`mcp://${s.name}`);
   };
+  const open = () => useWorkbenchStore.getState().openSettingsSub({ kind: 'mcp-server', name: s.name });
 
   return (
     <div className={`srow mcprow ${s.status === 'error' && s.enabled ? 'is-error' : ''}`}>
-      <span className="mcprow__tile mcprow__tile--brand"><ServiceMark name={s.name} size={20} /></span>
-      <div className="mcprow__main">
+      <span className="mcprow__tile"><BrandLogo brand={brandOf(s)} size={20} /></span>
+      <button type="button" className="mcprow__main mcprow__open" onClick={open} title="Ver el servidor">
         <span className="srow__label">
           {s.name}
           <StatusMark status={s.enabled ? s.status : 'stopped'} />
@@ -277,7 +278,7 @@ function ServerRow({ s, root, onEdit }) {
         </span>
         <span className={`srow__hint ${s.status === 'error' && s.enabled ? 'is-warn' : ''}`}>{detail}</span>
         <span className="mono srow__tools" title={joinCommandLine(s.spec)}>{url || joinCommandLine(s.spec)}</span>
-      </div>
+      </button>
       <div className="ssec__actions mcprow__actions">
         {s.enabled && (
           <button className="ic" title="Reiniciar" disabled={busy} onClick={async () => { setBusy(true); await start(s.name).finally(() => setBusy(false)); }}>
@@ -312,21 +313,17 @@ export function McpPage() {
   };
   useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(''), 4000); return () => clearTimeout(t); }, [flash]);
 
-  const openGlobal = () => invoke('mcp_open_user_config').catch((e) => setFlash(String(e)));
-  const openProject = async () => {
-    const sep = root.includes('\\') ? '\\' : '/';
-    useFileViewStore.getState().open(`${root}${sep}.lixbon${sep}mcp.json`);
-  };
-  const hasProject = list.some((s) => s.source === 'proyecto');
+  // Los archivos se editan aquí dentro: Ajustes no abre nada detrás de la ventana.
+  const openConfig = (scope) => useWorkbenchStore.getState().openSettingsSub({ kind: 'mcp-config', scope });
 
   return (
     <div className="spage">
-      <PageHead icon={IconPuzzle} title="Servidores MCP" sub="Herramientas externas para el agente de Lixbon: GitHub, bases de datos, navegador, búsqueda…" />
+      <PageHead title="Integraciones" sub="Conecta herramientas externas al agente: GitHub, bases de datos, navegador…" />
 
       <section className="ssec rise rise--1">
         <div className="ssec__row">
           <span className="ssec__label">
-            Instalados{list.length ? ` · ${list.length}` : ''}{ready.length ? ` · ${tools} herramientas disponibles` : ''}
+            Servidores MCP{list.length ? ` · ${list.length}` : ''}{ready.length ? ` · ${tools} herramientas` : ''}
           </span>
           <div className="panelhead__fill" />
           <button className="lk" onClick={() => setPanel(panel === 'import' ? null : 'import')}><IconDownload size={12} /> Importar</button>
@@ -343,7 +340,7 @@ export function McpPage() {
           {!list.length && (
             <div className="mcp__empty">
               <span className="srow__label">Aún no hay servidores</span>
-              <span className="srow__hint">Añade uno con su comando o su URL, usa una plantilla o importa los que ya tengas en Claude Code, Cursor o VS Code.</span>
+              <span className="srow__hint">Añade uno con su comando o URL, o importa los de Claude Code, Cursor o VS Code.</span>
             </div>
           )}
           {list.map((s) => <ServerRow key={s.name} s={s} root={root} onEdit={(entry) => setPanel({ edit: entry })} />)}
@@ -358,7 +355,7 @@ export function McpPage() {
               <span className="srow__label">Global</span>
               <span className="mono srow__tools">~/.lixbon/mcp.json · para todos tus proyectos</span>
             </div>
-            <button className="lk" onClick={openGlobal}><IconExternal size={12} /> Abrir</button>
+            <button className="btn btn--ghost btn--sm" onClick={() => openConfig('usuario')}><IconPencil size={13} /> Editar</button>
           </div>
           {root && (
             <div className="srow">
@@ -366,11 +363,11 @@ export function McpPage() {
                 <span className="srow__label">Este proyecto</span>
                 <span className="mono srow__tools">.lixbon/mcp.json · pisa a los globales con el mismo nombre</span>
               </div>
-              {hasProject && <button className="lk" onClick={openProject}>Abrir en el editor</button>}
+              <button className="btn btn--ghost btn--sm" onClick={() => openConfig('proyecto')}><IconPencil size={13} /> Editar</button>
             </div>
           )}
           <span className="srow__hint orch__intro">
-            Las sesiones de Claude Code usan sus propios MCP. Para verlos, escribe /mcp en su chat; para usarlos también aquí, impórtalos.
+            Claude Code tiene sus propios MCP (escribe /mcp en su chat). Impórtalos para usarlos aquí.
           </span>
         </div>
       </section>
