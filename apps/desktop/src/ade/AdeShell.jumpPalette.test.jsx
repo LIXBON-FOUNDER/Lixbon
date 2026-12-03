@@ -108,11 +108,11 @@ describe('AdeShell · Jump Palette (LXO-102)', () => {
   it('selecciona el par exacto Project/Task aunque el Project no esté seleccionado, y vuelve a Workspace', async () => {
     const onActivate = vi.fn();
     await openPalette({ onActivate });
-    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Attention' })); });
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Atención' })); });
     await pick('Tarea Dos', 'Tasks');
 
     expect(selection()).toEqual({ projectId: 'prj-2', taskId: 'task-2' });
-    expect(screen.getByRole('tab', { name: 'Workspace' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Intento' }).getAttribute('aria-selected')).toBe('true');
     expect(onActivate).toHaveBeenCalled();
   }, PALETTE_TEST_TIMEOUT);
 
@@ -120,7 +120,7 @@ describe('AdeShell · Jump Palette (LXO-102)', () => {
     await openPalette();
     await pick('att-task', 'Attention');
 
-    expect(screen.getByRole('tab', { name: 'Attention' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Atención' }).getAttribute('aria-selected')).toBe('true');
     await waitFor(() => expect(attentionCalls()).toContainEqual(['attention_list', expect.objectContaining({ targetKind: 'task', targetId: 'task-2' })]));
     expect(screen.getByRole('group', { name: 'Filtro por target' }).textContent).toContain('Task task-2');
     expect(selection()).toEqual({ projectId: null, taskId: null }); // no inventa una selección
@@ -132,7 +132,7 @@ describe('AdeShell · Jump Palette (LXO-102)', () => {
   ])('enruta Attention de %s por la ruta existente con el ID exacto', async (_kind, attentionId, targetId, prop) => {
     const open = vi.fn(() => true);
     await openPalette({ [prop]: open });
-    await pick(attentionId);
+    await pick(attentionId, 'Attention');
 
     expect(open.mock.calls).toEqual([[targetId]]);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -161,7 +161,7 @@ describe('AdeShell · Jump Palette (LXO-102)', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(onOpenRun).not.toHaveBeenCalled();
     expect(onOpenSpawnRequest).not.toHaveBeenCalled();
-    expect(screen.getByRole('tab', { name: 'Workspace' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Intento' }).getAttribute('aria-selected')).toBe('true');
     expect(attentionCalls()).toHaveLength(0);
   }, PALETTE_TEST_TIMEOUT);
 

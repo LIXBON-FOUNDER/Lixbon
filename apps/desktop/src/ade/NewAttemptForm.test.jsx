@@ -37,10 +37,15 @@ describe('NewAttemptForm (LXO-141)', () => {
     const calls = mount();
     const { container, rerender } = render(<NewAttemptForm projectId="p1" coreModel={LEGACY} onCreated={vi.fn()} />);
     await flush();
-    expect(container.firstChild).toBeNull();
+    // Sin modelo vNext o sin Project el disparador sigue ahí pero deshabilitado, con el motivo, y no abre nada.
+    expect(screen.queryByTestId('new-attempt-open')).toBeNull();
+    expect(container.querySelector('button').disabled).toBe(true);
+    expect(container.querySelector('button').title).toBe('El Core aún no permite crear tareas con intentos');
     rerender(<NewAttemptForm projectId={null} coreModel={V1} onCreated={vi.fn()} />);
     await flush();
-    expect(container.firstChild).toBeNull();
+    expect(container.querySelector('button').disabled).toBe(true);
+    expect(container.querySelector('button').title).toBe('Selecciona un proyecto primero');
+    expect(screen.queryByTestId('new-attempt-form')).toBeNull();
     expect(calls).toHaveLength(0);
   });
 
@@ -155,7 +160,7 @@ describe('NewAttemptForm · solo la tarea y vista previa (LXO-150)', () => {
     expect(preview.getAttribute('aria-live')).toBeNull();
     expect(screen.getByTestId('new-attempt-announce').textContent).toMatch(/primer intento, que esperará tu aprobación/);
     expect(screen.getByTestId('new-attempt-preview-project').textContent).toMatch(/Lixbon \(p1\)/);
-    expect(screen.getByTestId('new-attempt-preview-what').textContent).toMatch(/Arreglar el login.*intento 1.*claude.*haiku/);
+    expect(screen.getByTestId('new-attempt-preview-what').textContent).toMatch(/Arreglar el login.*intento 1.*Claude.*haiku/);
     expect(screen.getByTestId('new-attempt-preview-approval').textContent).toMatch(/Nada se ejecuta todavía/);
     expect(screen.getByTestId('new-attempt-preview-worktree').textContent).toMatch(/worktree nuevo y propio.*reutilizar el de otro intento.*antes de aprobarlo/);
     // En «solo la tarea» no hay intento ni worktree.

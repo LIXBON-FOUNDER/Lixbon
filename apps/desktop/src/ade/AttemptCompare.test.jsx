@@ -205,9 +205,12 @@ describe('Comparar intentos · vista', () => {
     await flush();
     fireEvent.click(screen.getByTestId('cmp-open-t2-a1'));
     expect(onOpenAttempt).toHaveBeenCalledWith({ taskId: 't2', attemptId: 't2-a1' });
-    expect(screen.getByTestId('cmp-relation').textContent).toMatch(/no cambia nada ni elige un ganador/);
+    expect(screen.getByTestId('cmp-relation').textContent).toBe('Un intento y las bifurcaciones que nacieron de él.');
+    // Solo lectura: ni aceptar, rechazar ni fusionar (Elegir solo abre el detalle del intento) (la explicación en pantalla se retiró en el rediseño).
+    expect(screen.queryByRole('button', { name: /^(aceptar|rechazar|fusionar)/i })).toBeNull();
     expect(calls.filter((c) => c.command === 'orch_call')).toEqual([]);
-    expect(calls.every((c) => c.payload.query === 'attempt_compare')).toBe(true);
+    // Solo lecturas: la comparación y el detalle de cada intento (para mostrar su cabecera); ninguna orden.
+    expect(calls.every((c) => c.command === 'orch_query' && ['attempt_compare', 'attempt_detail'].includes(c.payload.query))).toBe(true);
     expect(calls[0].payload.args).toEqual({ attempt_ids: ['t1-a1', 't2-a1'] });
   });
 

@@ -294,7 +294,11 @@ describe('AttentionInbox', () => {
     expect(button.dataset.targetKind).toBe('spawn_request');
     expect(button.dataset.targetId).toBe('0192F0A0-7b1c-7000-8000-0000000000A1');
 
+    // Clic en la fila = seleccionar (maestro-detalle); el destino se abre desde «Abrir el detalle».
     fireEvent.click(button);
+    expect(onOpenTarget).not.toHaveBeenCalled();
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir el detalle' }));
     expect(onOpenTarget).toHaveBeenCalledTimes(1);
     expect(onOpenTarget).toHaveBeenCalledWith({
       attentionId: 'att_AbC1234567890',
@@ -369,7 +373,7 @@ describe('AttentionInbox', () => {
     const buttons = await screen.findAllByRole('button', { name: /^(Crítica|Alta|Baja): / });
     expect(buttons).toHaveLength(3);
 
-    expect(screen.getByRole('region', { name: 'Attention' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Esperan tu decisión' })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Filtros de Attention' })).toBeTruthy();
     expect(buttons[0].tabIndex).toBe(0);
     expect(buttons[1].tabIndex).toBe(-1);
@@ -412,6 +416,8 @@ describe('AttentionInbox', () => {
     await waitFor(() => expect(invoke.mock.calls.some(([, payload]) => payload.query === 'attention_list'
       && payload.args.category === 'question')).toBe(true));
     fireEvent.click(screen.getByRole('button', { name: /Media: Pregunta/ }));
+    expect(onOpenTarget).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir el detalle' }));
     expect(onOpenTarget).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     await waitFor(() => expect(invoke.mock.calls.some(([, payload]) => payload.query === 'attention_list'
@@ -547,6 +553,7 @@ describe('AttentionInbox', () => {
     const targetButton = screen.getByRole('button', { name: /Crítica: Riesgo\. Solicitud de lanzamiento/ });
     expect(targetButton.dataset.targetId).toBe(durableTargetId);
     fireEvent.click(targetButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir el detalle' }));
     expect(onOpenTarget).toHaveBeenCalledWith({
       attentionId: 'att_5',
       kind: 'spawn_request',
