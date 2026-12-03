@@ -61,6 +61,7 @@ Coordinador (el agente con el que habla el usuario):
                                                   (solo lectura y solo personas; registrar o archivar se decide en Lixbon)
   lxo host list [--json] | lxo host status [HOST_ID] [--json]
                                                   hosts y ubicaciones que conoce el Core autenticado
+  --host local                                    selecciona explícitamente el Core de este equipo
   lxo events [--after SEQ] [--limit N] [filtros] [--json] [--follow]
                                                   Event Log paginado con autenticación de cliente
   lxo tasks [--project ID|NOMBRE] [--active|--final] [--status S] [--json [--schema 2]]
@@ -1131,8 +1132,33 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     Err(last)
 }
 
+fn select_command_host(args: &mut Args) -> Result<(), projects::Failure> {
+    if !args.flags.contains_key("host") {
+        return Ok(());
+    }
+    if args.duplicates.iter().any(|flag| flag == "host") || args.s("host").as_deref() == Some("") {
+        return Err(projects::usage("Indica un solo destino con --host local."));
+    }
+    match args.s("host").as_deref() {
+        None => return Err(projects::usage("Falta el destino de --host. Usa --host local.")),
+        Some("local") => {}
+        Some(_) => return Err(projects::Failure::Unavailable(
+            "Este lxo aún no puede conectarse a un host remoto.".into(),
+        )),
+    }
+    if !matches!((args.pos.first().map(String::as_str), args.pos.get(1).map(String::as_str)),
+        (Some("attempt"), Some("start")))
+    {
+        args.flags.remove("host");
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
-    let a = parse(std::env::args().skip(1).collect());
+    let mut a = parse(std::env::args().skip(1).collect());
+    if let Err(error) = select_command_host(&mut a) {
+        return projects::finish(Err(error), a.b("json"));
+    }
     if matches!(a.at(0).as_deref(), Some("review-scope" | "review-report")) { return review_scope::run(&a); }
     if a.at(0).as_deref() == Some("panel") { return panel::run(&a); }
     if a.at(0).as_deref() == Some("race") {
@@ -1347,6 +1373,28 @@ mod tests {
 
     fn p(s: &[&str]) -> Args {
         parse(s.iter().map(|x| x.to_string()).collect())
+    }
+
+    #[test]
+    fn valida_el_host_antes_de_entregar_la_orden_al_core_local() {
+        let mut remote = p(&["attempt", "stop", "t1-a1", "--confirm", "--host", "otro-host"]);
+        assert!(matches!(select_command_host(&mut remote), Err(projects::Failure::Unavailable(_))));
+        for command in [
+            &["status", "--host"][..],
+            &["status", "--host="][..],
+            &["status", "--host", "otro-host", "--host", "local"][..],
+        ] {
+            assert!(matches!(select_command_host(&mut p(command)), Err(projects::Failure::Usage(_))));
+        }
+
+        let mut query = p(&["--host=local", "events", "--json"]);
+        select_command_host(&mut query).unwrap();
+        assert_eq!(query.at(0).as_deref(), Some("events"));
+        assert!(!query.flags.contains_key("host"));
+
+        let mut start = p(&["attempt", "start", "--host", "local"]);
+        select_command_host(&mut start).unwrap();
+        assert_eq!(start.s("host").as_deref(), Some("local"));
     }
 
     #[test]
